@@ -1,0 +1,120 @@
+/* Synced from mate-frontend globals.css at commit 9c0867dbde5cab04d4616fd2554d6b781e494f4c. */
+@font-face {
+	font-family: 'Pretendard';
+	src: url('/fonts/PretendardVariable.woff2') format('woff2');
+	font-weight: 45 920;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	--font-pretendard: 'Pretendard';
+
+	--basic-white: #ffffff;
+	--basic-black: #000000;
+
+	--grayscale-50: #fafbfc;
+	--grayscale-100: #f1f3f5;
+	--grayscale-200: #e9ecef;
+	--grayscale-300: #dee2e6;
+	--grayscale-400: #ced4da;
+	--grayscale-500: #adb5bd;
+	--grayscale-600: #868e96;
+	--grayscale-700: #495057;
+	--grayscale-800: #343a40;
+	--grayscale-900: #212529;
+
+	--primary-100: #f6faff;
+	--primary-200: #e0ecfe;
+	--primary-300: #bfd8fc;
+	--primary-400: #3182f6;
+	--primary-500: #2c75dd;
+	--primary-600: #2768c5;
+	--primary-700: #2562b9;
+	--primary-800: #1d4e94;
+	--primary-900: #163a6f;
+	--primary-1000: #112e56;
+
+	--background: var(--basic-white);
+	--foreground: var(--grayscale-900);
+	--surface: var(--basic-white);
+	--surface-muted: var(--grayscale-100);
+	--muted: var(--grayscale-600);
+	--border: var(--grayscale-200);
+	--primary: var(--primary-400);
+	--primary-hover: var(--primary-500);
+	--primary-active: var(--primary-700);
+	--primary-foreground: var(--basic-white);
+	--secondary: var(--basic-white);
+	--secondary-hover: var(--primary-200);
+	--secondary-active: var(--primary-300);
+	--accent: var(--primary-700);
+	--success: #17803d;
+	--warning: #b85c00;
+	--danger: #c73636;
+
+	--font-size-heading-0: 40px;
+	--font-size-heading-1: 32px;
+	--font-size-heading-2: 32px;
+	--font-size-heading-3: 26px;
+	--font-size-heading-4: 26px;
+	--font-size-heading-5: 24px;
+	--font-size-heading-6: 24px;
+	--font-size-heading-7: 20px;
+	--font-size-heading-8: 20px;
+	--font-size-heading-9: 18px;
+	--font-size-heading-10: 18px;
+	--font-size-body: 16px;
+	--font-size-body-sm: 14px;
+	--font-size-caption: 12px;
+	--font-size-caption-sm: 10px;
+	--line-height-140: 1.4;
+	--font-weight-regular: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--letter-spacing-default: 0;
+}
+
+@theme inline {
+	--color-basic-white: var(--basic-white);
+	--color-basic-black: var(--basic-black);
+	--color-grayscale-50: var(--grayscale-50);
+	--color-grayscale-100: var(--grayscale-100);
+	--color-grayscale-200: var(--grayscale-200);
+	--color-grayscale-300: var(--grayscale-300);
+	--color-grayscale-400: var(--grayscale-400);
+	--color-grayscale-500: var(--grayscale-500);
+	--color-grayscale-600: var(--grayscale-600);
+	--color-grayscale-700: var(--grayscale-700);
+	--color-grayscale-800: var(--grayscale-800);
+	--color-grayscale-900: var(--grayscale-900);
+	--color-primary-100: var(--primary-100);
+	--color-primary-200: var(--primary-200);
+	--color-primary-300: var(--primary-300);
+	--color-primary-400: var(--primary-400);
+	--color-primary-500: var(--primary-500);
+	--color-primary-600: var(--primary-600);
+	--color-primary-700: var(--primary-700);
+	--color-primary-800: var(--primary-800);
+	--color-primary-900: var(--primary-900);
+	--color-primary-1000: var(--primary-1000);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-surface: var(--surface);
+	--color-surface-muted: var(--surface-muted);
+	--color-muted: var(--muted);
+	--color-border: var(--border);
+	--color-primary: var(--primary);
+	--color-primary-hover: var(--primary-hover);
+	--color-primary-active: var(--primary-active);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-accent: var(--accent);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-danger: var(--danger);
+	--font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
+	--font-mono:
+		ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+		monospace;
+}
