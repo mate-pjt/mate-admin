@@ -1,0 +1,59 @@
+import type { PageResult } from './admin-bid-notice';
+
+export interface BidResultParticipant {
+	rank: string | null;
+	companyName: string | null;
+	ceoName: string | null;
+	bidAt: string | null;
+	bidRate: number | null;
+	bidAmount: number | null;
+	resultRemark: string | null;
+}
+
+export interface BidNoticeResult {
+	id: string;
+	bidClsfcNo: string;
+	rbidNo: string;
+	resultStatus: string;
+	plannedOpenAt: string | null;
+	actualOpenAt: string | null;
+	participantCount: number | null;
+	openingResultMessage: string | null;
+	openingFirstPlace: BidResultParticipant | null;
+	winner: {
+		companyName: string;
+		businessNo: string;
+		ceoName: string | null;
+		address: string | null;
+		phone: string | null;
+		successfulBidAmount: number | null;
+		successfulBidRate: number | null;
+		successfulBidDate: string | null;
+	} | null;
+	failing: { reason: string | null } | null;
+	rebid: {
+		previousBidResultId: string;
+		previousRbidNo: string;
+		reason: string | null;
+		bidDeadlineAt: string;
+		openAt: string;
+	} | null;
+	recheck: { phase: string; status: string; nextCheckAt: string | null } | null;
+}
+
+export interface BidNoticeResultSection {
+	bidNoticeId: string;
+	noticeLevelState: {
+		resultStatus: string;
+		plannedOpenAt: string | null;
+		recheck: { phase: string; status: string; nextCheckAt: string | null } | null;
+	} | null;
+	results: BidNoticeResult[];
+}
+
+export interface BidResultParticipantPage extends PageResult<BidResultParticipant> {
+	bidNoticeId: string;
+	bidResultId: string;
+	bidClsfcNo: string;
+	rbidNo: string;
+}
