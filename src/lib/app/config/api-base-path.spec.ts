@@ -7,7 +7,7 @@ describe('normalizeApiBasePath', () => {
 		['', '/api'],
 		['api', '/api'],
 		['/api/', '/api'],
-		[' /internal/api/ ', '/internal/api']
+		[' /custom/api/ ', '/custom/api']
 	])('normalizes %s to %s', (value, expected) => {
 		expect(normalizeApiBasePath(value)).toBe(expected);
 	});
