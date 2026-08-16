@@ -1,5 +1,11 @@
 import type { ProcessingJobStatus } from '$lib/features/collection-runs/domain/collection-run';
-import type { BidNoticeDataQualityStatus } from './bid-notice';
+import type {
+	BidNoticeDataQualityStatus,
+	BidResultCompleteness,
+	EnrichmentStatus,
+	SectionCollectionState,
+	ValueAvailability
+} from './bid-notice';
 
 export type BidNoticeAdminAction =
 	'RECOLLECT_PURCHASE_ITEMS' | 'RECOLLECT_BASE_AMOUNT' | 'RECOLLECT_A_VALUE';
@@ -16,6 +22,7 @@ export type BidNoticeCollectionOperation =
 
 export interface BidNoticeManagementSummary {
 	bidNoticeId?: string;
+	licenseLimitStatus: EnrichmentStatus;
 	dataQualityStatus: BidNoticeDataQualityStatus;
 	qualityIssueCount: number;
 	qualityIssueCodes: string[];
@@ -26,6 +33,23 @@ export interface BidNoticeManagementSummary {
 	revision: string;
 	exclusionStatus: BidNoticeExclusionStatus;
 	availableActions: BidNoticeAdminAction[];
+}
+
+export interface AdminBidNoticeCompactDisplayState {
+	licenseLimit: SectionCollectionState;
+	participationRegion: SectionCollectionState;
+	baseAmount: SectionCollectionState;
+	aValue: SectionCollectionState;
+	purchaseItem: SectionCollectionState;
+	purchaseItemStatus: EnrichmentStatus;
+	bidResult: SectionCollectionState;
+	bidResultCompleteness: BidResultCompleteness;
+	projectAmountAvailability: ValueAvailability;
+	pureConstructionCostAvailability: ValueAvailability;
+}
+
+export interface AdminBidNoticeListManagementSummary extends BidNoticeManagementSummary {
+	displayState: AdminBidNoticeCompactDisplayState;
 }
 
 export interface BidNoticeQualityIssues {

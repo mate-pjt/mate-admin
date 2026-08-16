@@ -7,6 +7,42 @@
 		isBidNoticeDateRangeValid,
 		type BidNoticeQuery
 	} from '../domain/bid-notice-query';
+	import type {
+		AValueAcquisitionStatus,
+		BaseAmountPublicationStatus,
+		BidNoticeStatus,
+		BidType,
+		ContractMethod,
+		EnrichmentStatus,
+		RegionMappingStatus
+	} from '../domain/bid-notice';
+	import type {
+		AmountPresence,
+		AmountType,
+		BidNoticeDateType,
+		BidNoticeScheduleStatus,
+		BidNoticeSort,
+		DataQualityFlag,
+		EligibilityFlag,
+		QuickFilter
+	} from '../domain/bid-notice-query';
+	import {
+		aValueStatusLabel,
+		amountPresenceLabel,
+		amountTypeLabel,
+		baseAmountStatusLabel,
+		bidNoticeDateTypeLabel,
+		bidNoticeScheduleStatusLabel,
+		bidNoticeSortLabel,
+		bidNoticeStatusLabel,
+		bidTypeLabel,
+		contractMethodLabel,
+		dataQualityFlagLabel,
+		eligibilityFlagLabel,
+		participationRegionStatusLabel,
+		quickFilterLabel,
+		regionMappingStatusLabel
+	} from '../domain/bid-notice-labels';
 
 	let { query, mockMode = false }: { query: BidNoticeQuery; mockMode?: boolean } = $props();
 
@@ -31,81 +67,124 @@
 		}, 0);
 	}
 
-	const quickFilters = [
-		['ACTION_REQUIRED', '조치 필요'],
-		['ENRICHMENT_INCOMPLETE', '보강 미완료'],
-		['COLLECTION_FAILED', '수집 실패'],
-		['A_VALUE_REVIEW', 'A값 검토 필요'],
-		['BASE_AMOUNT_MISSING', '기초금액 미수신'],
-		['REGION_REVIEW', '지역 매핑 검토'],
-		['INDUSTRY_MISSING', '업종 정보 누락'],
-		['DATA_ANOMALY', '데이터 이상'],
-		['CLOSING_TODAY', '오늘 마감'],
-		['CHANGED_OR_CANCELLED', '취소·정정']
-	] as const;
+	const quickFilterValues: QuickFilter[] = [
+		'ACTION_REQUIRED',
+		'ENRICHMENT_INCOMPLETE',
+		'COLLECTION_FAILED',
+		'A_VALUE_REVIEW',
+		'BASE_AMOUNT_MISSING',
+		'REGION_REVIEW',
+		'INDUSTRY_MISSING',
+		'DATA_ANOMALY',
+		'CLOSING_TODAY',
+		'CHANGED_OR_CANCELLED'
+	];
+	const quickFilters = quickFilterValues.map((value) => [value, quickFilterLabel(value)] as const);
+	const bidTypeValues: BidType[] = ['CONSTRUCTION', 'SERVICE', 'GOODS'];
+	const bidTypes = bidTypeValues.map((value) => [value, bidTypeLabel(value)] as const);
+	const scheduleStatusValues: BidNoticeScheduleStatus[] = ['UPCOMING', 'OPEN', 'CLOSED', 'OPENED'];
+	const scheduleStatuses = scheduleStatusValues.map(
+		(value) => [value, bidNoticeScheduleStatusLabel(value)] as const
+	);
+	const dateTypeValues: BidNoticeDateType[] = [
+		'NOTICE_PUBLISHED',
+		'BID_CLOSE',
+		'BID_BEGIN',
+		'OPEN'
+	];
+	const dateTypes = dateTypeValues.map((value) => [value, bidNoticeDateTypeLabel(value)] as const);
+	const amountTypeValues: AmountType[] = ['BASE_PRICE', 'ESTIMATED_PRICE', 'BUDGET'];
+	const amountTypes = amountTypeValues.map((value) => [value, amountTypeLabel(value)] as const);
+	const amountPresenceValues: AmountPresence[] = ['HAS_VALUE', 'MISSING'];
+	const amountPresences = amountPresenceValues.map(
+		(value) => [value, amountPresenceLabel(value)] as const
+	);
+	const sortValues: BidNoticeSort[] = [
+		'BID_CLOSE_ASC',
+		'BID_CLOSE_DESC',
+		'UPDATED_DESC',
+		'AMOUNT_DESC'
+	];
+	const sorts = $derived(
+		sortValues.map((value) => [value, bidNoticeSortLabel(value, query.amountType)] as const)
+	);
 
-	const noticeStatuses = [
-		['NORMAL', '일반'],
-		['MODIFIED', '변경'],
-		['CANCELLED', '취소'],
-		['REBID', '재입찰']
-	] as const;
+	const noticeStatusValues: BidNoticeStatus[] = ['NORMAL', 'MODIFIED', 'CANCELLED', 'REBID'];
+	const noticeStatuses = noticeStatusValues.map(
+		(value) => [value, bidNoticeStatusLabel(value)] as const
+	);
 
-	const eligibilityFlags = [
-		['LOCAL_RESTRICTED', '지역 제한'],
-		['JOINT_VENTURE_MANDATORY', '공동수급 필수'],
-		['PQ_REQUIRED', 'PQ 필요'],
-		['PERFORMANCE_RECORD_REQUIRED', '실적 제한'],
-		['SITE_EXPLANATION_REQUIRED', '현장 설명 필요'],
-		['CROSS_MARKET_ALLOWED', '상호시장 허용'],
-		['DETAILED_BID', '내역입찰']
-	] as const;
+	const eligibilityFlagValues: EligibilityFlag[] = [
+		'LOCAL_RESTRICTED',
+		'JOINT_VENTURE_MANDATORY',
+		'PQ_REQUIRED',
+		'PERFORMANCE_RECORD_REQUIRED',
+		'SITE_EXPLANATION_REQUIRED',
+		'CROSS_MARKET_ALLOWED',
+		'DETAILED_BID'
+	];
+	const eligibilityFlags = eligibilityFlagValues.map(
+		(value) => [value, eligibilityFlagLabel(value)] as const
+	);
 
-	const contractMethods = [
-		['GENERAL', '일반경쟁'],
-		['LIMITED', '제한경쟁'],
-		['NOMINATION', '지명경쟁'],
-		['PRIVATE', '수의계약']
-	] as const;
+	const contractMethodValues: ContractMethod[] = ['GENERAL', 'LIMITED', 'NOMINATION', 'PRIVATE'];
+	const contractMethods = contractMethodValues.map(
+		(value) => [value, contractMethodLabel(value)] as const
+	);
 
-	const baseAmountStatuses = [
-		['UNCHECKED', '확인 전'],
-		['PUBLISHED', '공개 완료'],
-		['RECHECK_EXHAUSTED', '재확인 실패']
-	] as const;
+	const baseAmountStatusValues: BaseAmountPublicationStatus[] = [
+		'UNCHECKED',
+		'PUBLISHED',
+		'RECHECK_EXHAUSTED'
+	];
+	const baseAmountStatuses = baseAmountStatusValues.map(
+		(value) => [value, baseAmountStatusLabel(value)] as const
+	);
 
-	const aValueStatuses = [
-		['WAITING_BASE_AMOUNT', '기초금액 대기'],
-		['APPLICABILITY_UNKNOWN', '적용 여부 미확정'],
-		['NOT_APPLICABLE', '적용 대상 아님'],
-		['PUBLISHED', '획득 완료'],
-		['RECONCILIATION_REQUIRED', '구성요소 검토 필요'],
-		['RECHECK_EXHAUSTED', '재확인 실패']
-	] as const;
+	const aValueStatusValues: AValueAcquisitionStatus[] = [
+		'WAITING_BASE_AMOUNT',
+		'APPLICABILITY_UNKNOWN',
+		'NOT_APPLICABLE',
+		'PUBLISHED',
+		'RECONCILIATION_REQUIRED',
+		'RECHECK_EXHAUSTED'
+	];
+	const aValueStatuses = aValueStatusValues.map(
+		(value) => [value, aValueStatusLabel(value)] as const
+	);
 
-	const regionCollectionStatuses = [
-		['UNKNOWN', '수집 전'],
-		['HAS_ROWS', '지역 있음'],
-		['NO_ROWS', '제한 없음'],
-		['FETCH_FAILED', '수집 실패']
-	] as const;
+	const regionCollectionStatusValues: EnrichmentStatus[] = [
+		'UNKNOWN',
+		'HAS_ROWS',
+		'NO_ROWS',
+		'FETCH_FAILED'
+	];
+	const regionCollectionStatuses = regionCollectionStatusValues.map(
+		(value) => [value, participationRegionStatusLabel(value)] as const
+	);
 
-	const regionMappingStatuses = [
-		['MATCHED_EXACT', '정확히 매핑'],
-		['MATCHED_BY_NORMALIZATION', '정규화 매핑'],
-		['MATCHED_BY_ALIAS', '별칭 매핑'],
-		['NEEDS_REVIEW', '검토 필요'],
-		['UNMATCHED', '매핑 실패']
-	] as const;
+	const regionMappingStatusValues: RegionMappingStatus[] = [
+		'MATCHED_EXACT',
+		'MATCHED_BY_NORMALIZATION',
+		'MATCHED_BY_ALIAS',
+		'NEEDS_REVIEW',
+		'UNMATCHED'
+	];
+	const regionMappingStatuses = regionMappingStatusValues.map(
+		(value) => [value, regionMappingStatusLabel(value)] as const
+	);
 
-	const qualityFlags = [
-		['MISSING_SCHEDULE', '일정 누락'],
-		['MISSING_AMOUNT', '전체 금액 누락'],
-		['PUBLISHED_BASE_PRICE_MISSING', '공개 상태지만 기초금액 없음'],
-		['LOCAL_RESTRICTED_WITHOUT_REGION', '지역 제한인데 참가 지역 없음'],
-		['INDUSTRY_RESTRICTED_WITHOUT_INDUSTRY', '업종 제한인데 업종 없음'],
-		['ORIGINAL_NOTICE_MISSING', '원문 연결 없음']
-	] as const;
+	const qualityFlagValues: DataQualityFlag[] = [
+		'MISSING_SCHEDULE',
+		'MISSING_AMOUNT',
+		'PUBLISHED_BASE_PRICE_MISSING',
+		'LOCAL_RESTRICTED_WITHOUT_REGION',
+		'INDUSTRY_RESTRICTED_WITHOUT_INDUSTRY',
+		'ORIGINAL_NOTICE_MISSING'
+	];
+	const qualityFlags = qualityFlagValues.map(
+		(value) => [value, dataQualityFlagLabel(value)] as const
+	);
 </script>
 
 <section class="filter-panel" aria-labelledby="bid-notice-filter-title">
@@ -148,19 +227,18 @@
 				<span>업무 구분</span>
 				<select name="bidType">
 					<option value="">전체</option>
-					<option value="CONSTRUCTION" selected={query.bidType === 'CONSTRUCTION'}>공사</option>
-					<option value="SERVICE" selected={query.bidType === 'SERVICE'}>용역</option>
-					<option value="GOODS" selected={query.bidType === 'GOODS'}>물품</option>
+					{#each bidTypes as [value, label] (value)}
+						<option {value} selected={query.bidType === value}>{label}</option>
+					{/each}
 				</select>
 			</label>
 			<label>
 				<span>진행 상태</span>
 				<select name="scheduleStatus">
 					<option value="">전체</option>
-					<option value="UPCOMING" selected={query.scheduleStatus === 'UPCOMING'}>진행 전</option>
-					<option value="OPEN" selected={query.scheduleStatus === 'OPEN'}>투찰 중</option>
-					<option value="CLOSED" selected={query.scheduleStatus === 'CLOSED'}>마감</option>
-					<option value="OPENED" selected={query.scheduleStatus === 'OPENED'}>개찰 완료</option>
+					{#each scheduleStatuses as [value, label] (value)}
+						<option {value} selected={query.scheduleStatus === value}>{label}</option>
+					{/each}
 				</select>
 			</label>
 			<label>
@@ -177,12 +255,9 @@
 			<label>
 				<span>기간 기준</span>
 				<select name="dateType">
-					<option value="NOTICE_PUBLISHED" selected={query.dateType === 'NOTICE_PUBLISHED'}
-						>공고 게시</option
-					>
-					<option value="BID_CLOSE" selected={query.dateType === 'BID_CLOSE'}>투찰 마감</option>
-					<option value="BID_BEGIN" selected={query.dateType === 'BID_BEGIN'}>입찰 시작</option>
-					<option value="OPEN" selected={query.dateType === 'OPEN'}>개찰</option>
+					{#each dateTypes as [value, label] (value)}
+						<option {value} selected={query.dateType === value}>{label}</option>
+					{/each}
 				</select>
 			</label>
 			<label>
@@ -283,13 +358,9 @@
 					<label>
 						<span>금액 기준</span>
 						<select name="amountType">
-							<option value="BASE_PRICE" selected={query.amountType === 'BASE_PRICE'}
-								>기초금액</option
-							>
-							<option value="ESTIMATED_PRICE" selected={query.amountType === 'ESTIMATED_PRICE'}
-								>추정가격</option
-							>
-							<option value="BUDGET" selected={query.amountType === 'BUDGET'}>배정예산</option>
+							{#each amountTypes as [value, label] (value)}
+								<option {value} selected={query.amountType === value}>{label}</option>
+							{/each}
 						</select>
 					</label>
 					<label>
@@ -318,10 +389,9 @@
 						<span>값 유무</span>
 						<select name="amountPresence">
 							<option value="">전체</option>
-							<option value="HAS_VALUE" selected={query.amountPresence === 'HAS_VALUE'}
-								>값 있음</option
-							>
-							<option value="MISSING" selected={query.amountPresence === 'MISSING'}>값 없음</option>
+							{#each amountPresences as [value, label] (value)}
+								<option {value} selected={query.amountPresence === value}>{label}</option>
+							{/each}
 						</select>
 					</label>
 					<label>
@@ -445,17 +515,9 @@
 			<label>
 				<span>정렬</span>
 				<select name="sort">
-					<option value="BID_CLOSE_ASC" selected={query.sort === 'BID_CLOSE_ASC'}
-						>투찰 마감 빠른 순</option
-					>
-					<option value="BID_CLOSE_DESC" selected={query.sort === 'BID_CLOSE_DESC'}
-						>투찰 마감 늦은 순</option
-					>
-					<option value="UPDATED_DESC" selected={query.sort === 'UPDATED_DESC'}>최근 수정 순</option
-					>
-					<option value="AMOUNT_DESC" selected={query.sort === 'AMOUNT_DESC'}
-						>선택 금액 높은 순</option
-					>
+					{#each sorts as [value, label] (value)}
+						<option {value} selected={query.sort === value}>{label}</option>
+					{/each}
 				</select>
 			</label>
 			<div class="actions">

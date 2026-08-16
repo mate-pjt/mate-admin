@@ -10,6 +10,15 @@ import {
 	type SourceTracePageDto
 } from './admin-bid-notice-mapper';
 
+const notRequestedCollectionState = {
+	status: 'NOT_REQUESTED',
+	reasonCode: 'NO_COLLECTION_REQUEST',
+	freshness: 'NO_SUCCESS',
+	lastAttemptedAt: null,
+	lastSuccessfulAt: null,
+	sourceVersionAt: null
+} as const;
+
 describe('admin bid notice mapper', () => {
 	it('keeps notice facts and management facts in separate boundaries', () => {
 		const dto: AdminBidNoticePageDto = {
@@ -37,14 +46,32 @@ describe('admin bid notice mapper', () => {
 						baseAmountPublicationStatus: 'UNCHECKED',
 						aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
 						lowerBoundRate: null,
+						lowerBoundRateStatus: 'NOT_PROVIDED',
 						participationRegionStatus: 'NO_ROWS',
 						participationRegionDisplayName: '지역 제한 없음',
 						participationRegions: [],
-						representativeIndustry: null,
-						industryCount: 0,
+						representativeIndustry: {
+							code: '1426',
+							name: '정보통신공사업',
+							mappedToMaster: true
+						},
+						industryCount: 2,
 						resultSummary: null
 					},
 					management: {
+						licenseLimitStatus: 'HAS_ROWS',
+						displayState: {
+							licenseLimit: notRequestedCollectionState,
+							participationRegion: notRequestedCollectionState,
+							baseAmount: notRequestedCollectionState,
+							aValue: notRequestedCollectionState,
+							purchaseItem: notRequestedCollectionState,
+							purchaseItemStatus: 'HAS_ROWS',
+							bidResult: notRequestedCollectionState,
+							bidResultCompleteness: 'NOT_EVALUATED',
+							projectAmountAvailability: 'INCOMPLETE_INPUT',
+							pureConstructionCostAvailability: 'NOT_APPLICABLE'
+						},
 						dataQualityStatus: 'HEALTHY',
 						qualityIssueCount: 0,
 						qualityIssueCodes: [],
@@ -68,13 +95,22 @@ describe('admin bid notice mapper', () => {
 		const mapped = mapAdminBidNoticePage(dto).items[0];
 
 		expect(mapped.notice).toMatchObject({ id: '17', noticeName: '업무용 노트북 구매' });
+		expect(mapped.representativeIndustry).toEqual({
+			code: '1426',
+			name: '정보통신공사업',
+			mappedToMaster: true
+		});
+		expect(mapped.industryCount).toBe(2);
 		expect(mapped.management).toMatchObject({ latestCollectionRunId: '21' });
+		expect(mapped.management.displayState.purchaseItemStatus).toBe('HAS_ROWS');
+		expect(mapped.management.displayState.projectAmountAvailability).toBe('INCOMPLETE_INPUT');
 		expect(mapped).not.toHaveProperty('admin');
 	});
 
 	it('preserves nullable management facts while normalizing identifiers', () => {
 		const dto: ManagementDto = {
 			bidNoticeId: 17,
+			licenseLimitStatus: 'FETCH_FAILED',
 			dataQualityStatus: 'INCOMPLETE',
 			qualityIssueCount: 1,
 			qualityIssueCodes: ['LICENSE_LIMIT_PENDING'],

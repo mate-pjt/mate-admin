@@ -1,4 +1,8 @@
 import type { PageResult } from './admin-bid-notice';
+import type { BidResultCompleteness, SectionCollectionState } from './bid-notice';
+
+export type BidNoticeResultStatus =
+	'NOT_PUBLISHED' | 'OPENED' | 'AWARD_PENDING' | 'AWARDED' | 'UNSUCCESSFUL' | 'REBID';
 
 export interface BidResultParticipant {
 	rank: string | null;
@@ -14,7 +18,7 @@ export interface BidNoticeResult {
 	id: string;
 	bidClsfcNo: string;
 	rbidNo: string;
-	resultStatus: string;
+	resultStatus: BidNoticeResultStatus;
 	plannedOpenAt: string | null;
 	actualOpenAt: string | null;
 	participantCount: number | null;
@@ -43,8 +47,10 @@ export interface BidNoticeResult {
 
 export interface BidNoticeResultSection {
 	bidNoticeId: string;
+	sectionCollectionState: SectionCollectionState;
+	completeness: BidResultCompleteness;
 	noticeLevelState: {
-		resultStatus: string;
+		resultStatus: BidNoticeResultStatus;
 		plannedOpenAt: string | null;
 		recheck: { phase: string; status: string; nextCheckAt: string | null } | null;
 	} | null;

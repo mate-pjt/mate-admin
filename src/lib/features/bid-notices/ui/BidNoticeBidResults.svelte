@@ -3,9 +3,21 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import type { LoadError } from '$lib/api/load-error';
 	import type {
+		BidNoticeResult,
 		BidNoticeResultSection,
 		BidResultParticipantPage
 	} from '../domain/bid-notice-result';
+	import {
+		bidNoticeResultStatusLabel,
+		bidNoticeResultStatusTone,
+		bidResultCompletenessLabel,
+		lastSuccessfulCollectionLabel,
+		sectionCollectionReasonLabel,
+		sectionCollectionStateLabel,
+		sectionCollectionStatusTone,
+		sectionFreshnessLabel,
+		sourceValueLabel
+	} from '../domain/bid-notice-labels';
 	import { formatDateTime, formatNumber } from '$lib/ui/format';
 	import PageState from '$lib/ui/page-state/PageState.svelte';
 	import Pagination from '$lib/ui/pagination/Pagination.svelte';
@@ -26,7 +38,29 @@
 	} = $props();
 
 	const selectedId = $derived(page.url.searchParams.get('bidResultId'));
-	const money = (value: number | null) => (value == null ? '—' : `${formatNumber(value)}원`);
+	const money = (value: number | null) =>
+		sourceValueLabel(value, (provided) => `${formatNumber(provided)}원`);
+	const resultDateTime = (value: string | null) => sourceValueLabel(value, formatDateTime);
+	function winnerLabel(result: BidNoticeResult): string {
+		switch (result.resultStatus) {
+			case 'AWARDED':
+				return sourceValueLabel(result.winner?.companyName);
+			case 'NOT_PUBLISHED':
+				return bidNoticeResultStatusLabel(result.resultStatus);
+			case 'OPENED':
+			case 'AWARD_PENDING':
+				return '낙찰자 결정 전';
+			case 'UNSUCCESSFUL':
+				return '유찰';
+			case 'REBID':
+				return '재입찰';
+		}
+	}
+	function winningAmountLabel(result: BidNoticeResult): string {
+		return result.resultStatus === 'AWARDED'
+			? money(result.winner?.successfulBidAmount ?? null)
+			: bidNoticeResultStatusLabel(result.resultStatus);
+	}
 	function resultHref(id: string): string {
 		const params = new SvelteURLSearchParams(page.url.searchParams);
 		if (selectedId === id) {
@@ -54,30 +88,67 @@
 				<h2>개찰·낙찰</h2>
 				<p>회차별 개찰 결과와 낙찰 정보를 확인합니다.</p>
 			</div>
-			<strong>{section.results.length}회차</strong>
+			<div class="heading-status">
+				<StatusBadge
+					label={sectionCollectionStateLabel(section.sectionCollectionState)}
+					tone={sectionCollectionStatusTone(section.sectionCollectionState.status)}
+					compact
+				/>
+				<strong>{section.results.length}회차</strong>
+			</div>
 		</div>
-		{#if section.results.length}
+		{#if section.sectionCollectionState.status === 'FAILED' || section.sectionCollectionState.status === 'PARTIALLY_FAILED'}
+			<div class="collection-notice" role="status">
+				<strong>{sectionCollectionReasonLabel(section.sectionCollectionState.reasonCode)}</strong>
+				{#if section.sectionCollectionState.freshness === 'STALE'}
+					<span
+						>마지막 정상 수집 {lastSuccessfulCollectionLabel(
+							section.sectionCollectionState,
+							formatDateTime
+						)}</span
+					>
+				{:else}
+					<span>{sectionFreshnessLabel(section.sectionCollectionState.freshness)}</span>
+				{/if}
+			</div>
+		{/if}
+		{#if section.completeness === 'NOT_PUBLISHED'}
+			<div class="empty">
+				<strong>{bidResultCompletenessLabel(section.completeness)}</strong>
+				{#if section.noticeLevelState}
+					<span>예정 개찰 {resultDateTime(section.noticeLevelState.plannedOpenAt)}</span>
+				{/if}
+			</div>
+		{:else if section.completeness === 'NOT_EVALUATED'}
+			<p class="empty">
+				{sectionCollectionStateLabel(section.sectionCollectionState)} · {sectionCollectionReasonLabel(
+					section.sectionCollectionState.reasonCode
+				)}
+			</p>
+		{:else if section.results.length}
 			<div class="result-list">
 				{#each section.results as result (result.id)}
 					<article>
 						<div class="result-head">
 							<div>
-								<strong>{result.bidClsfcNo} · {result.rbidNo}</strong><small
-									>{formatDateTime(result.actualOpenAt ?? result.plannedOpenAt)}</small
-								>
+								<strong>{result.bidClsfcNo} · {result.rbidNo}</strong>
+								<small>예정 {resultDateTime(result.plannedOpenAt)}</small>
+								<small>실제 {resultDateTime(result.actualOpenAt)}</small>
 							</div>
 							<StatusBadge
-								label={result.resultStatus}
-								tone={result.winner ? 'success' : result.failing ? 'danger' : 'info'}
+								label={bidNoticeResultStatusLabel(result.resultStatus)}
+								tone={bidNoticeResultStatusTone(result.resultStatus)}
 								compact
 							/>
 						</div>
 						<div class="summary">
-							<span>참여 <strong>{result.participantCount ?? '—'}개사</strong></span>
-							<span>낙찰자 <strong>{result.winner?.companyName ?? '—'}</strong></span>
 							<span
-								>낙찰금액 <strong>{money(result.winner?.successfulBidAmount ?? null)}</strong></span
+								>참여 <strong
+									>{sourceValueLabel(result.participantCount, (value) => `${value}개사`)}</strong
+								></span
 							>
+							<span>낙찰자 <strong>{winnerLabel(result)}</strong></span>
+							<span>낙찰금액 <strong>{winningAmountLabel(result)}</strong></span>
 						</div>
 						{#if result.openingResultMessage}<p>{result.openingResultMessage}</p>{/if}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -103,11 +174,13 @@
 													></thead
 												><tbody
 													>{#each participants.items as item, index (`${index}-${item.companyName}-${item.rank}`)}<tr
-															><td>{item.rank ?? '—'}</td><td>{item.companyName ?? '—'}</td><td
-																>{item.ceoName ?? '—'}</td
-															><td>{money(item.bidAmount)}</td><td
-																>{item.bidRate == null ? '—' : `${item.bidRate}%`}</td
-															><td>{formatDateTime(item.bidAt)}</td></tr
+															><td>{sourceValueLabel(item.rank)}</td><td
+																>{sourceValueLabel(item.companyName)}</td
+															><td>{sourceValueLabel(item.ceoName)}</td><td
+																>{money(item.bidAmount)}</td
+															><td>{sourceValueLabel(item.bidRate, (value) => `${value}%`)}</td><td
+																>{sourceValueLabel(item.bidAt, formatDateTime)}</td
+															></tr
 														>{/each}</tbody
 												>
 											</table>
@@ -125,7 +198,7 @@
 					</article>
 				{/each}
 			</div>
-		{:else}<p class="empty">수집된 개찰·낙찰 결과가 없습니다.</p>{/if}
+		{:else}<p class="empty">표시할 개찰·낙찰 결과가 없습니다.</p>{/if}
 	</section>
 {/if}
 
@@ -143,6 +216,25 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
+	}
+	.heading-status,
+	.collection-notice,
+	.empty {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.heading-status {
+		justify-content: flex-end;
+	}
+	.collection-notice {
+		justify-content: space-between;
+		margin-top: 12px;
+		padding: 10px 12px;
+		border: 1px solid var(--warning-200, var(--border));
+		background: var(--warning-50, var(--grayscale-50));
+		font-size: var(--font-size-caption);
 	}
 	h2 {
 		margin: 0;
@@ -210,6 +302,7 @@
 		background: var(--grayscale-50);
 	}
 	.empty {
+		justify-content: center;
 		padding: 32px 0;
 		text-align: center;
 	}

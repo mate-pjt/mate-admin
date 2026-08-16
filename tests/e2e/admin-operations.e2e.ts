@@ -1,5 +1,65 @@
 import { expect, test } from '@playwright/test';
 
+const completedCollectionState = {
+	status: 'SUCCEEDED',
+	reasonCode: 'COLLECTION_COMPLETED',
+	freshness: 'CURRENT',
+	lastAttemptedAt: '2026-08-13T04:27:08+09:00',
+	lastSuccessfulAt: '2026-08-13T04:27:08+09:00',
+	sourceVersionAt: '2026-08-13T04:00:00+09:00'
+};
+
+const notRequestedCollectionState = {
+	status: 'NOT_REQUESTED',
+	reasonCode: 'NO_COLLECTION_REQUEST',
+	freshness: 'NO_SUCCESS',
+	lastAttemptedAt: null,
+	lastSuccessfulAt: null,
+	sourceVersionAt: null
+};
+
+const pendingCollectionState = {
+	status: 'PENDING',
+	reasonCode: 'WAITING_FOR_SOURCE',
+	freshness: 'NO_SUCCESS',
+	lastAttemptedAt: '2026-08-15T09:00:00+09:00',
+	lastSuccessfulAt: null,
+	sourceVersionAt: null
+};
+
+const processingCollectionState = {
+	status: 'PROCESSING',
+	reasonCode: 'SOURCE_PROCESSING',
+	freshness: 'NO_SUCCESS',
+	lastAttemptedAt: '2026-08-15T09:01:00+09:00',
+	lastSuccessfulAt: null,
+	sourceVersionAt: null
+};
+
+const partiallyFailedStaleCollectionState = {
+	status: 'PARTIALLY_FAILED',
+	reasonCode: 'ITEM_PROCESSING_PARTIALLY_FAILED',
+	freshness: 'STALE',
+	lastAttemptedAt: '2026-08-15T09:02:00+09:00',
+	lastSuccessfulAt: '2026-08-14T09:02:00+09:00',
+	sourceVersionAt: '2026-08-14T09:00:00+09:00'
+};
+
+const failedCollectionState = {
+	status: 'FAILED',
+	reasonCode: 'EXTERNAL_COLLECTION_FAILED',
+	freshness: 'NO_SUCCESS',
+	lastAttemptedAt: '2026-08-15T09:03:00+09:00',
+	lastSuccessfulAt: null,
+	sourceVersionAt: null
+};
+
+const failedStaleCollectionState = {
+	...partiallyFailedStaleCollectionState,
+	status: 'FAILED',
+	reasonCode: 'SOURCE_PROCESSING_FAILED'
+};
+
 test.beforeEach(async ({ page }) => {
 	page.on('request', (request) => {
 		expect(request.url()).not.toContain('/internal/');
@@ -25,6 +85,8 @@ test('keeps page one visible when the administrator bid notice API fails', async
 	await expect(page.getByLabel('1페이지')).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByText('이전', { exact: true })).toBeVisible();
 	await expect(page.getByText('다음', { exact: true })).toBeVisible();
+	const resultRegion = page.getByRole('region', { name: '공고 조회 결과' });
+	await expect(resultRegion.getByText(/수집 실패/)).toHaveCount(0);
 });
 
 test('queries administrator bid notices and opens independent detail sections', async ({
@@ -38,6 +100,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 					isSuccess: true,
 					data: {
 						bidNoticeId: 7,
+						licenseLimitStatus: 'HAS_ROWS',
 						dataQualityStatus: 'HEALTHY',
 						qualityIssueCount: 0,
 						qualityIssueCodes: [],
@@ -62,18 +125,38 @@ test('queries administrator bid notices and opens independent detail sections', 
 						sourceKey: { bidNtceNo: 'R26BK0007', bidNtceOrd: '00' },
 						header: {
 							noticeName: '시청사 환경개선공사',
+							referenceNumber: '서울시-공사-2026-07',
 							bidType: 'CONSTRUCTION',
 							status: 'NORMAL',
+							noticeChangedAt: null,
+							changeReason: null,
 							noticeUrl: 'https://www.g2b.go.kr/example'
 						},
 						amount: {
 							budgetAmount: 120000000,
 							estimatedPrice: 110000000,
-							basePrice: null,
-							baseAmountPublicationStatus: 'UNCHECKED',
-							aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
+							vatAmount: 11000000,
+							projectAmount: 121000000,
+							projectAmountAvailability: 'PROVIDED',
+							priceDecisionMethod: '복수예비가격',
+							basePrice: 98000000,
+							baseAmountPublicationStatus: 'PUBLISHED',
+							baseAmountCollectionState: partiallyFailedStaleCollectionState,
+							aValueAcquisitionStatus: 'PUBLISHED',
+							aValueCollectionState: failedStaleCollectionState,
 							lowerBoundRate: 87.745,
-							pureConstructionCost: 90000000
+							lowerBoundRateStatus: 'PROVIDED',
+							pureConstructionCost: 90000000,
+							pureConstructionCostAvailability: 'PROVIDED'
+						},
+						procedure: {
+							bidMethod: '전자입찰',
+							contractMethod: 'LIMITED',
+							successfulBidMethod: '적격심사',
+							successfulBidMethodStandard: '지방자치단체 입찰시 낙찰자 결정기준',
+							internationalBid: { value: false, availability: 'PROVIDED' },
+							rebidAllowed: { value: true, availability: 'PROVIDED' },
+							bidSecurityCreditorName: '서울특별시'
 						},
 						agencies: {
 							noticeAgency: {
@@ -89,15 +172,11 @@ test('queries administrator bid notices and opens independent detail sections', 
 							isLocalRestricted: true,
 							isIndustryRestricted: true,
 							isSiteExplanationRequired: false,
-							isJointVentureMandatory: false,
 							isPqRequired: false,
-							isPerformanceRecordRequired: false,
-							isCrossMarketAllowed: false,
 							isDetailedBid: false,
-							bidMethod: '전자입찰',
-							contractMethod: 'LIMITED',
-							successfulBidMethod: '적격심사',
-							jointVentureMethod: null,
+							performanceCompetition: { value: false, availability: 'PROVIDED' },
+							manufacturingRestriction: { value: null, availability: 'NOT_APPLICABLE' },
+							mutualMarketEntry: { value: true, availability: 'PROVIDED' },
 							industries: [{ name: '실내건축공사업' }],
 							licenseLimitStatus: 'HAS_ROWS',
 							participationRegionStatus: 'HAS_ROWS',
@@ -109,6 +188,15 @@ test('queries administrator bid notices and opens independent detail sections', 
 									mappingStatus: 'NEEDS_REVIEW'
 								}
 							]
+						},
+						jointSupply: {
+							methodCode: '1',
+							methodName: '공동이행방식',
+							agreementReceiptMethod: null,
+							agreementReceiptType: 'ELECTRONIC',
+							agreementDeadlineAt: '2026-07-30T18:00:00+09:00',
+							agreementDeadlineAvailability: 'PROVIDED',
+							regionalMandatoryStatus: 'APPLICABLE'
 						},
 						schedule: {
 							noticePublishedAt: '2026-07-28T09:00:00+09:00',
@@ -157,6 +245,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 								baseAmountPublicationStatus: 'UNCHECKED',
 								aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
 								lowerBoundRate: 87.745,
+								lowerBoundRateStatus: 'PROVIDED',
 								participationRegionStatus: 'HAS_ROWS',
 								participationRegionDisplayName: '서울특별시',
 								participationRegions: [],
@@ -168,6 +257,19 @@ test('queries administrator bid notices and opens independent detail sections', 
 								industryCount: 1
 							},
 							management: {
+								licenseLimitStatus: 'HAS_ROWS',
+								displayState: {
+									licenseLimit: completedCollectionState,
+									participationRegion: completedCollectionState,
+									baseAmount: completedCollectionState,
+									aValue: completedCollectionState,
+									purchaseItem: notRequestedCollectionState,
+									purchaseItemStatus: 'UNKNOWN',
+									bidResult: notRequestedCollectionState,
+									bidResultCompleteness: 'NOT_EVALUATED',
+									projectAmountAvailability: 'PROVIDED',
+									pureConstructionCostAvailability: 'PROVIDED'
+								},
 								dataQualityStatus: 'HEALTHY',
 								qualityIssueCount: 0,
 								qualityIssueCodes: [],
@@ -214,9 +316,274 @@ test('queries administrator bid notices and opens independent detail sections', 
 	await page.getByRole('link', { name: '시청사 환경개선공사' }).click();
 	await expect(page.getByRole('heading', { name: '시청사 환경개선공사' })).toBeVisible();
 	await expect(page.getByRole('link', { name: '구매품목' })).toHaveCount(0);
+	const amountSection = page.getByRole('region', { name: '입찰 금액' });
+	await expect(amountSection.getByText('부가가치세', { exact: true }).locator('..')).toContainText(
+		'11,000,000원'
+	);
+	await expect(amountSection.getByText('사업금액', { exact: true }).locator('..')).toContainText(
+		'121,000,000원'
+	);
+	await expect(amountSection.getByText('기초금액', { exact: true }).locator('..')).toContainText(
+		'98,000,000원'
+	);
+	await expect(amountSection.getByText('기초금액', { exact: true }).locator('..')).toContainText(
+		'일부 수집 실패 · 이전 데이터'
+	);
+	await expect(amountSection.getByText('기초금액', { exact: true }).locator('..')).toContainText(
+		'마지막 정상 수집 2026. 08. 14. 09:02'
+	);
+	await expect(amountSection.getByText('A값 상태', { exact: true }).locator('..')).toContainText(
+		'A값 획득'
+	);
+	await expect(amountSection.getByText('A값 상태', { exact: true }).locator('..')).toContainText(
+		'수집 실패 · 이전 데이터'
+	);
+	await expect(amountSection.getByText('A값 상태', { exact: true }).locator('..')).toContainText(
+		'마지막 정상 수집 2026. 08. 14. 09:02'
+	);
+	const procedureSection = page.getByRole('region', { name: '입찰 절차' });
+	await expect(procedureSection).toContainText('서울시-공사-2026-07');
+	await expect(procedureSection).toContainText('국내입찰');
+	await expect(procedureSection).toContainText('재입찰 허용');
+	await expect(procedureSection).toContainText('지방자치단체 입찰시 낙찰자 결정기준');
+	const eligibilitySection = page.getByRole('region', { name: '참여 자격' });
+	await expect(eligibilitySection).toContainText('실적경쟁 아님');
+	await expect(
+		eligibilitySection.getByText('제조 자격', { exact: true }).locator('..')
+	).toContainText('해당 없음');
+	await expect(eligibilitySection).toContainText('상호시장 진출 허용');
+	const jointSupplySection = page.getByRole('region', { name: '공동수급' });
+	await expect(jointSupplySection).toContainText('공동이행방식');
+	await expect(jointSupplySection).toContainText('전자 제출');
+	await expect(jointSupplySection).toContainText('2026. 07. 30. 18:00');
+	await expect(jointSupplySection).toContainText('지역의무공동도급 적용');
 	await expect(page.getByText('실내건축공사업')).toBeVisible();
 	await expect(page.getByText('매핑 검토 필요')).toBeVisible();
 	await expect(page.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', /keyword=/);
+});
+
+test('renders the administrator list from explicit collection and availability states', async ({
+	page
+}) => {
+	let listRequestCount = 0;
+	const listItem = ({
+		id,
+		name,
+		bidType,
+		licenseLimitStatus,
+		participationRegionStatus,
+		participationRegionDisplayName,
+		basePrice = null,
+		baseAmountPublicationStatus = 'UNCHECKED',
+		aValueAcquisitionStatus = 'WAITING_BASE_AMOUNT',
+		displayState
+	}: {
+		id: number;
+		name: string;
+		bidType: 'CONSTRUCTION' | 'GOODS' | 'SERVICE';
+		licenseLimitStatus: 'UNKNOWN' | 'HAS_ROWS' | 'NO_ROWS' | 'FETCH_FAILED';
+		participationRegionStatus: 'UNKNOWN' | 'HAS_ROWS' | 'NO_ROWS' | 'FETCH_FAILED';
+		participationRegionDisplayName: string | null;
+		basePrice?: number | null;
+		baseAmountPublicationStatus?: 'UNCHECKED' | 'PUBLISHED' | 'RECHECK_EXHAUSTED';
+		aValueAcquisitionStatus?:
+			| 'WAITING_BASE_AMOUNT'
+			| 'PUBLISHED'
+			| 'NOT_APPLICABLE'
+			| 'APPLICABILITY_UNKNOWN'
+			| 'RECONCILIATION_REQUIRED'
+			| 'RECHECK_EXHAUSTED';
+		displayState: Record<string, unknown>;
+	}) => ({
+		notice: {
+			id,
+			bidNtceNo: `R26BK${String(id).padStart(4, '0')}`,
+			bidNtceOrd: '00',
+			noticeName: name,
+			bidType,
+			status: 'NORMAL',
+			noticeAgencyName: '조달청',
+			demandAgencyName: '수요기관',
+			bidBeginAt: null,
+			bidCloseAt: '2026-08-20T10:00:00+09:00',
+			openAt: null,
+			budgetAmount: null,
+			estimatedPrice: null,
+			basePrice,
+			baseAmountPublicationStatus,
+			aValueAcquisitionStatus,
+			lowerBoundRate: null,
+			lowerBoundRateStatus: 'NOT_PROVIDED',
+			participationRegionStatus,
+			participationRegionDisplayName,
+			participationRegions: [],
+			representativeIndustry:
+				licenseLimitStatus === 'HAS_ROWS'
+					? { code: '0037', name: '실내건축공사업', mappedToMaster: true }
+					: null,
+			industryCount: licenseLimitStatus === 'HAS_ROWS' ? 1 : 0
+		},
+		management: {
+			licenseLimitStatus,
+			displayState,
+			dataQualityStatus: 'HEALTHY',
+			qualityIssueCount: 0,
+			qualityIssueCodes: [],
+			latestCollectionRunId: null,
+			lastCollectedAt: null,
+			lastEnrichedAt: null,
+			updatedAt: '2026-08-15T09:00:00+09:00',
+			revision: `${id}:1`,
+			exclusionStatus: 'INCLUDED',
+			availableActions: []
+		}
+	});
+
+	await page.route('**/api/v1/admin/bid-notices**', async (route) => {
+		const url = new URL(route.request().url());
+		expect(url.pathname).toBe('/api/v1/admin/bid-notices');
+		listRequestCount += 1;
+		await route.fulfill({
+			json: {
+				isSuccess: true,
+				data: {
+					items: [
+						listItem({
+							id: 101,
+							name: '상태 진행 공사',
+							bidType: 'CONSTRUCTION',
+							licenseLimitStatus: 'HAS_ROWS',
+							participationRegionStatus: 'UNKNOWN',
+							participationRegionDisplayName: null,
+							basePrice: 98000000,
+							baseAmountPublicationStatus: 'PUBLISHED',
+							aValueAcquisitionStatus: 'PUBLISHED',
+							displayState: {
+								licenseLimit: processingCollectionState,
+								participationRegion: pendingCollectionState,
+								baseAmount: partiallyFailedStaleCollectionState,
+								aValue: failedStaleCollectionState,
+								purchaseItem: notRequestedCollectionState,
+								purchaseItemStatus: 'UNKNOWN',
+								bidResult: failedCollectionState,
+								bidResultCompleteness: 'NOT_EVALUATED',
+								projectAmountAvailability: 'INCOMPLETE_INPUT',
+								pureConstructionCostAvailability: 'INVALID_SOURCE'
+							}
+						}),
+						listItem({
+							id: 102,
+							name: '품목 없는 물품',
+							bidType: 'GOODS',
+							licenseLimitStatus: 'NO_ROWS',
+							participationRegionStatus: 'NO_ROWS',
+							participationRegionDisplayName: '지역 제한 없음',
+							displayState: {
+								licenseLimit: completedCollectionState,
+								participationRegion: completedCollectionState,
+								baseAmount: notRequestedCollectionState,
+								aValue: notRequestedCollectionState,
+								purchaseItem: completedCollectionState,
+								purchaseItemStatus: 'NO_ROWS',
+								bidResult: completedCollectionState,
+								bidResultCompleteness: 'NOT_PUBLISHED',
+								projectAmountAvailability: 'SOURCE_NOT_PROVIDED',
+								pureConstructionCostAvailability: 'NOT_APPLICABLE'
+							}
+						}),
+						listItem({
+							id: 103,
+							name: '품목 있는 물품',
+							bidType: 'GOODS',
+							licenseLimitStatus: 'HAS_ROWS',
+							participationRegionStatus: 'HAS_ROWS',
+							participationRegionDisplayName: '서울특별시',
+							displayState: {
+								licenseLimit: completedCollectionState,
+								participationRegion: completedCollectionState,
+								baseAmount: notRequestedCollectionState,
+								aValue: notRequestedCollectionState,
+								purchaseItem: completedCollectionState,
+								purchaseItemStatus: 'HAS_ROWS',
+								bidResult: completedCollectionState,
+								bidResultCompleteness: 'RESULTS_AVAILABLE',
+								projectAmountAvailability: 'PROVIDED',
+								pureConstructionCostAvailability: 'NOT_APPLICABLE'
+							}
+						}),
+						listItem({
+							id: 104,
+							name: '미수집 용역',
+							bidType: 'SERVICE',
+							licenseLimitStatus: 'UNKNOWN',
+							participationRegionStatus: 'UNKNOWN',
+							participationRegionDisplayName: null,
+							displayState: {
+								licenseLimit: notRequestedCollectionState,
+								participationRegion: notRequestedCollectionState,
+								baseAmount: notRequestedCollectionState,
+								aValue: notRequestedCollectionState,
+								purchaseItem: notRequestedCollectionState,
+								purchaseItemStatus: 'UNKNOWN',
+								bidResult: notRequestedCollectionState,
+								bidResultCompleteness: 'NOT_EVALUATED',
+								projectAmountAvailability: 'NOT_EVALUATED',
+								pureConstructionCostAvailability: 'NOT_APPLICABLE'
+							}
+						})
+					],
+					page: 0,
+					size: 20,
+					totalElements: 4,
+					totalPages: 1,
+					hasNext: false
+				}
+			}
+		});
+	});
+
+	await page.goto('/bid-notices');
+
+	const constructionRow = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('link', { name: '상태 진행 공사' }) });
+	await expect(constructionRow).toContainText('수집 중');
+	await expect(constructionRow).toContainText('수집 대기');
+	await expect(constructionRow).toContainText('98,000,000원');
+	await expect(constructionRow).toContainText('기초금액 공개 · 일부 수집 실패 · 이전 데이터');
+	await expect(constructionRow).toContainText('A값 획득 · 수집 실패 · 이전 데이터');
+	await expect(constructionRow).toContainText('결과 수집 실패');
+	await expect(constructionRow).toContainText('사업금액 입력 불완전');
+	await expect(constructionRow).toContainText('순공사비 원천 데이터 오류');
+
+	const emptyGoodsRow = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('link', { name: '품목 없는 물품' }) });
+	await expect(emptyGoodsRow).toContainText('업종 제한 없음');
+	await expect(emptyGoodsRow).toContainText('지역 제한 없음');
+	await expect(emptyGoodsRow).toContainText('기초금액 해당 없음');
+	await expect(emptyGoodsRow).toContainText('품목 없음');
+	await expect(emptyGoodsRow).toContainText('결과 미공개');
+	await expect(emptyGoodsRow).toContainText('사업금액 원천 미제공');
+	await expect(emptyGoodsRow).toContainText('순공사비 해당 없음');
+	await expect(emptyGoodsRow).not.toContainText('기초 수집 요청 전');
+	await expect(emptyGoodsRow).not.toContainText('A값 수집 요청 전');
+
+	const populatedGoodsRow = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('link', { name: '품목 있는 물품' }) });
+	await expect(populatedGoodsRow).toContainText('품목 있음');
+	await expect(populatedGoodsRow).toContainText('결과 제공됨');
+
+	const serviceRow = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('link', { name: '미수집 용역' }) });
+	await expect(serviceRow).toContainText('수집 요청 전');
+	await expect(serviceRow).toContainText('결과 수집 요청 전');
+	await expect(serviceRow).not.toContainText('기초 수집 요청 전');
+	await expect(serviceRow).not.toContainText('A값 수집 요청 전');
+	await expect(serviceRow).not.toContainText('품목 수집 요청 전');
+	expect(listRequestCount).toBe(1);
 });
 
 test('confirms a purchase item recollection before submitting the command', async ({ page }) => {
@@ -246,6 +613,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 					isSuccess: true,
 					data: {
 						bidNoticeId: 45,
+						licenseLimitStatus: 'NO_ROWS',
 						dataQualityStatus: 'INCOMPLETE',
 						qualityIssueCount: 1,
 						qualityIssueCodes: ['PURCHASE_ITEM_PENDING'],
@@ -269,20 +637,83 @@ test('confirms a purchase item recollection before submitting the command', asyn
 						bidNoticeId: 45,
 						businessType: 'GOODS',
 						status: 'NO_ROWS',
+						sectionCollectionState: completedCollectionState,
 						sourceVersionAt: '2026-08-13T04:27:08+09:00',
 						lastSuccessfulCollectedAt: null,
 						summary: {
 							itemCount: 0,
 							totalQuantity: null,
+							totalQuantityAvailability: 'NOT_APPLICABLE',
 							totalAmount: null,
+							totalAmountAvailability: 'NOT_APPLICABLE',
 							minUnitPrice: null,
-							maxUnitPrice: null
+							maxUnitPrice: null,
+							unitPriceRangeAvailability: 'NOT_APPLICABLE'
 						},
 						items: [],
 						page: 0,
 						size: 50,
 						totalElements: 0,
 						totalPages: 0
+					}
+				}
+			});
+			return;
+		}
+		if (url.pathname === '/api/v1/bid-notices/45/bid-results') {
+			await route.fulfill({
+				json: {
+					isSuccess: true,
+					data: {
+						bidNoticeId: 45,
+						sectionCollectionState: partiallyFailedStaleCollectionState,
+						completeness: 'RESULTS_AVAILABLE',
+						noticeLevelState: {
+							resultStatus: 'AWARDED',
+							plannedOpenAt: '2026-08-14T06:00:00+09:00',
+							recheck: null
+						},
+						results: [
+							{
+								bidResultId: 451,
+								bidClsfcNo: '1',
+								rbidNo: '0',
+								resultStatus: 'AWARDED',
+								plannedOpenAt: '2026-08-14T06:00:00+09:00',
+								actualOpenAt: null,
+								participantCount: null,
+								openingResultMessage: null,
+								openingFirstPlace: null,
+								winner: {
+									companyName: '테스트상사',
+									businessNo: '1234567890',
+									ceoName: null,
+									address: null,
+									phone: null,
+									successfulBidAmount: 8500000,
+									successfulBidRate: null,
+									successfulBidDate: null
+								},
+								failing: null,
+								rebid: null,
+								recheck: null
+							},
+							{
+								bidResultId: 452,
+								bidClsfcNo: '2',
+								rbidNo: '0',
+								resultStatus: 'AWARDED',
+								plannedOpenAt: '2026-08-14T06:00:00+09:00',
+								actualOpenAt: null,
+								participantCount: null,
+								openingResultMessage: null,
+								openingFirstPlace: null,
+								winner: null,
+								failing: null,
+								rebid: null,
+								recheck: null
+							}
+						]
 					}
 				}
 			});
@@ -297,6 +728,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 						sourceKey: { bidNtceNo: 'R26BK0045', bidNtceOrd: '00' },
 						header: {
 							noticeName: '업무용 노트북 구매',
+							referenceNumber: null,
 							bidType: 'GOODS',
 							status: 'NORMAL',
 							noticeChangedAt: null,
@@ -306,11 +738,28 @@ test('confirms a purchase item recollection before submitting the command', asyn
 						amount: {
 							budgetAmount: 10000000,
 							estimatedPrice: 9000000,
+							vatAmount: 900000,
+							projectAmount: 9900000,
+							projectAmountAvailability: 'PROVIDED',
+							priceDecisionMethod: null,
 							basePrice: null,
 							baseAmountPublicationStatus: 'UNCHECKED',
+							baseAmountCollectionState: notRequestedCollectionState,
 							aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
+							aValueCollectionState: notRequestedCollectionState,
 							lowerBoundRate: null,
-							pureConstructionCost: null
+							lowerBoundRateStatus: 'NOT_PROVIDED',
+							pureConstructionCost: null,
+							pureConstructionCostAvailability: 'NOT_APPLICABLE'
+						},
+						procedure: {
+							bidMethod: '전자입찰',
+							contractMethod: 'GENERAL',
+							successfulBidMethod: null,
+							successfulBidMethodStandard: null,
+							internationalBid: { value: false, availability: 'PROVIDED' },
+							rebidAllowed: { value: null, availability: 'NOT_PROVIDED' },
+							bidSecurityCreditorName: null
 						},
 						agencies: {
 							noticeAgency: {
@@ -326,20 +775,25 @@ test('confirms a purchase item recollection before submitting the command', asyn
 							isLocalRestricted: false,
 							isIndustryRestricted: false,
 							isSiteExplanationRequired: false,
-							isJointVentureMandatory: false,
 							isPqRequired: false,
-							isPerformanceRecordRequired: false,
-							isCrossMarketAllowed: false,
 							isDetailedBid: false,
-							bidMethod: '전자입찰',
-							contractMethod: 'GENERAL',
-							successfulBidMethod: null,
-							jointVentureMethod: null,
+							performanceCompetition: { value: null, availability: 'NOT_APPLICABLE' },
+							manufacturingRestriction: { value: true, availability: 'PROVIDED' },
+							mutualMarketEntry: { value: null, availability: 'NOT_APPLICABLE' },
 							industries: [],
 							licenseLimitStatus: 'NO_ROWS',
 							participationRegionStatus: 'NO_ROWS',
 							participationRegionDisplayName: '지역 제한 없음',
 							participationRegions: []
+						},
+						jointSupply: {
+							methodCode: null,
+							methodName: null,
+							agreementReceiptMethod: null,
+							agreementReceiptType: 'NOT_REQUIRED',
+							agreementDeadlineAt: null,
+							agreementDeadlineAvailability: 'NOT_APPLICABLE',
+							regionalMandatoryStatus: 'NOT_APPLICABLE'
 						},
 						schedule: {
 							noticePublishedAt: '2026-08-13T04:00:00+09:00',
@@ -358,7 +812,32 @@ test('confirms a purchase item recollection before submitting the command', asyn
 		await route.fulfill({ status: 404, json: { isSuccess: false, message: 'not found' } });
 	});
 
-	await page.goto('/bid-notices/45?tab=purchase-items');
+	await page.goto('/bid-notices/45');
+	const goodsProcedureSection = page.getByRole('region', { name: '입찰 절차' });
+	await expect(goodsProcedureSection).toContainText('국내입찰');
+	await expect(
+		goodsProcedureSection.getByText('재입찰', { exact: true }).locator('..')
+	).toContainText('원천 미제공');
+	const goodsEligibilitySection = page.getByRole('region', { name: '참여 자격' });
+	await expect(
+		goodsEligibilitySection.getByText('실적경쟁', { exact: true }).locator('..')
+	).toContainText('해당 없음');
+	await expect(goodsEligibilitySection).toContainText('제조 자격 요구');
+	await expect(
+		goodsEligibilitySection.getByText('상호시장 진출', { exact: true }).locator('..')
+	).toContainText('해당 없음');
+	const goodsJointSupplySection = page.getByRole('region', { name: '공동수급' });
+	await expect(goodsJointSupplySection).toContainText('제출 대상 아님');
+	await expect(
+		goodsJointSupplySection.getByText('지역의무공동도급', { exact: true }).locator('..')
+	).toContainText('해당 없음');
+	await page.getByRole('link', { name: '구매품목' }).click();
+	const purchaseSection = page.getByRole('region', { name: '구매품목' });
+	await expect(purchaseSection).toContainText('수집 완료');
+	await expect(purchaseSection).toContainText(/활성 품목\s*0개/);
+	await expect(purchaseSection).toContainText(/총금액\s*해당 없음/);
+	await expect(purchaseSection).toContainText(/단가 범위\s*해당 없음/);
+	await expect(purchaseSection).toContainText('구매품목이 없습니다.');
 	await page.getByRole('button', { name: '구매품목 재수집' }).click();
 	const dialog = page.getByRole('dialog', { name: '구매품목 재수집 요청' });
 	await expect(dialog).toBeVisible();
@@ -366,6 +845,238 @@ test('confirms a purchase item recollection before submitting the command', asyn
 	await dialog.getByRole('button', { name: '재수집 요청' }).click();
 	await expect(page.getByText('구매품목 재수집 요청을 접수했습니다.')).toBeVisible();
 	expect(commandCount).toBe(1);
+
+	await page.getByRole('link', { name: '개찰·낙찰' }).click();
+	const resultSection = page.locator('section.results');
+	await expect(resultSection).toContainText('일부 수집 실패 · 이전 데이터');
+	await expect(resultSection).toContainText('일부 항목 처리 실패');
+	await expect(resultSection).toContainText('마지막 정상 수집 2026. 08. 14. 09:02');
+	await expect(resultSection).toContainText('2회차');
+	await expect(resultSection).toContainText('예정 2026. 08. 14. 06:00');
+	await expect(resultSection).toContainText('실제 원천 미제공');
+	await expect(resultSection).toContainText('참여 원천 미제공');
+	await expect(resultSection).toContainText('낙찰자 테스트상사');
+	await expect(resultSection).toContainText('낙찰금액 8,500,000원');
+	await expect(resultSection).toContainText('낙찰자 원천 미제공');
+});
+
+test('renders every joint-supply state and service availability on mobile', async ({ page }) => {
+	const scenarios = [
+		{
+			receiptType: 'ELECTRONIC',
+			receiptMethod: null,
+			receiptLabel: '전자 제출',
+			deadlineAt: '2026-08-20T18:00:00+09:00',
+			deadlineAvailability: 'PROVIDED',
+			deadlineLabel: '2026. 08. 20. 18:00',
+			regionalStatus: 'APPLICABLE',
+			regionalLabel: '지역의무공동도급 적용'
+		},
+		{
+			receiptType: 'MANUAL',
+			receiptMethod: null,
+			receiptLabel: '수기 제출',
+			deadlineAt: null,
+			deadlineAvailability: 'NOT_PROVIDED',
+			deadlineLabel: '마감일시 원천 미제공',
+			regionalStatus: 'REFER_TO_NOTICE',
+			regionalLabel: '공고서 확인 필요'
+		},
+		{
+			receiptType: 'NOT_REQUIRED',
+			receiptMethod: null,
+			receiptLabel: '제출 대상 아님',
+			deadlineAt: null,
+			deadlineAvailability: 'NOT_APPLICABLE',
+			deadlineLabel: '제출 대상 아님',
+			regionalStatus: 'NOT_PROVIDED',
+			regionalLabel: '원천 미제공'
+		},
+		{
+			receiptType: 'REFER_TO_NOTICE',
+			receiptMethod: null,
+			receiptLabel: '공고서 확인 필요',
+			deadlineAt: '2026-08-20T18:00:00+09:00',
+			deadlineAvailability: 'PROVIDED',
+			deadlineLabel: '2026. 08. 20. 18:00',
+			regionalStatus: 'NOT_APPLICABLE',
+			regionalLabel: '해당 없음'
+		},
+		{
+			receiptType: 'OTHER',
+			receiptMethod: '방문 제출',
+			receiptLabel: '방문 제출',
+			deadlineAt: null,
+			deadlineAvailability: 'NOT_PROVIDED',
+			deadlineLabel: '마감일시 원천 미제공',
+			regionalStatus: 'APPLICABLE',
+			regionalLabel: '지역의무공동도급 적용'
+		},
+		{
+			receiptType: 'NOT_PROVIDED',
+			receiptMethod: null,
+			receiptLabel: '원천 미제공',
+			deadlineAt: null,
+			deadlineAvailability: 'NOT_APPLICABLE',
+			deadlineLabel: '제출 대상 아님',
+			regionalStatus: 'REFER_TO_NOTICE',
+			regionalLabel: '공고서 확인 필요'
+		}
+	] as const;
+	let scenario: (typeof scenarios)[number] = scenarios[0];
+
+	await page.route('**/api/v1/**', async (route) => {
+		const pathname = new URL(route.request().url()).pathname;
+		if (pathname === '/api/v1/admin/bid-notices/88/management-summary') {
+			await route.fulfill({
+				json: {
+					isSuccess: true,
+					data: {
+						bidNoticeId: 88,
+						licenseLimitStatus: 'HAS_ROWS',
+						dataQualityStatus: 'HEALTHY',
+						qualityIssueCount: 0,
+						qualityIssueCodes: [],
+						latestCollectionRunId: null,
+						lastCollectedAt: null,
+						lastEnrichedAt: null,
+						updatedAt: '2026-08-15T10:00:00+09:00',
+						revision: '88:1',
+						exclusionStatus: 'INCLUDED',
+						availableActions: []
+					}
+				}
+			});
+			return;
+		}
+		if (pathname === '/api/v1/bid-notices/88') {
+			await route.fulfill({
+				json: {
+					isSuccess: true,
+					data: {
+						id: 88,
+						sourceKey: { bidNtceNo: 'R26BK0088', bidNtceOrd: '00' },
+						header: {
+							noticeName: '전문 용역',
+							referenceNumber: null,
+							bidType: 'SERVICE',
+							status: 'NORMAL',
+							noticeChangedAt: null,
+							changeReason: null,
+							noticeUrl: null
+						},
+						amount: {
+							budgetAmount: null,
+							estimatedPrice: null,
+							vatAmount: null,
+							projectAmount: null,
+							projectAmountAvailability: 'INCOMPLETE_INPUT',
+							priceDecisionMethod: null,
+							basePrice: null,
+							baseAmountPublicationStatus: 'UNCHECKED',
+							baseAmountCollectionState: notRequestedCollectionState,
+							aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
+							aValueCollectionState: notRequestedCollectionState,
+							lowerBoundRate: null,
+							lowerBoundRateStatus: 'NOT_PROVIDED',
+							pureConstructionCost: null,
+							pureConstructionCostAvailability: 'NOT_APPLICABLE'
+						},
+						procedure: {
+							bidMethod: null,
+							contractMethod: null,
+							successfulBidMethod: null,
+							successfulBidMethodStandard: null,
+							internationalBid: { value: null, availability: 'NOT_PROVIDED' },
+							rebidAllowed: { value: false, availability: 'PROVIDED' },
+							bidSecurityCreditorName: null
+						},
+						agencies: {
+							noticeAgency: {
+								name: null,
+								officerName: null,
+								officerPhone: null,
+								officerEmail: null
+							},
+							demandAgency: { name: null, officerEmail: null },
+							orderingRegionName: null
+						},
+						eligibility: {
+							isLocalRestricted: false,
+							isIndustryRestricted: true,
+							isSiteExplanationRequired: false,
+							isPqRequired: false,
+							isDetailedBid: false,
+							performanceCompetition: { value: true, availability: 'PROVIDED' },
+							manufacturingRestriction: { value: false, availability: 'PROVIDED' },
+							mutualMarketEntry: { value: null, availability: 'NOT_APPLICABLE' },
+							industries: [{ name: '전문용역' }],
+							licenseLimitStatus: 'HAS_ROWS',
+							participationRegionStatus: 'NO_ROWS',
+							participationRegionDisplayName: null,
+							participationRegions: []
+						},
+						jointSupply: {
+							methodCode: null,
+							methodName: null,
+							agreementReceiptMethod: scenario.receiptMethod,
+							agreementReceiptType: scenario.receiptType,
+							agreementDeadlineAt: scenario.deadlineAt,
+							agreementDeadlineAvailability: scenario.deadlineAvailability,
+							regionalMandatoryStatus: scenario.regionalStatus
+						},
+						schedule: {
+							noticePublishedAt: null,
+							bidQualificationRegistrationDeadlineAt: null,
+							bidBeginAt: null,
+							bidCloseAt: null,
+							openAt: null
+						},
+						originalNotice: { available: false, noticeUrl: null }
+					}
+				}
+			});
+			return;
+		}
+		await route.fulfill({ status: 404, json: { isSuccess: false, message: 'not found' } });
+	});
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const [index, nextScenario] of scenarios.entries()) {
+		scenario = nextScenario;
+		await page.goto(`/bid-notices/88?scenario=${index}`);
+		const jointSupplySection = page.getByRole('region', { name: '공동수급' });
+		await expect(
+			jointSupplySection.getByText('협정서 접수유형', { exact: true }).locator('..')
+		).toContainText(nextScenario.receiptLabel);
+		await expect(
+			jointSupplySection.getByText('협정서 접수마감', { exact: true }).locator('..')
+		).toContainText(nextScenario.deadlineLabel);
+		await expect(
+			jointSupplySection.getByText('지역의무공동도급', { exact: true }).locator('..')
+		).toContainText(nextScenario.regionalLabel);
+	}
+
+	const procedureSection = page.getByRole('region', { name: '입찰 절차' });
+	await expect(procedureSection.getByText('국제입찰', { exact: true }).locator('..')).toContainText(
+		'원천 미제공'
+	);
+	await expect(procedureSection).toContainText('재입찰 불허');
+	const eligibilitySection = page.getByRole('region', { name: '참여 자격' });
+	await expect(eligibilitySection).toContainText('실적경쟁 적용');
+	await expect(eligibilitySection).toContainText('제조 자격 미요구');
+	await expect(
+		eligibilitySection.getByText('상호시장 진출', { exact: true }).locator('..')
+	).toContainText('해당 없음');
+
+	const amountBox = await page.getByRole('region', { name: '입찰 금액' }).boundingBox();
+	const procedureBox = await procedureSection.boundingBox();
+	expect(amountBox).not.toBeNull();
+	expect(procedureBox).not.toBeNull();
+	expect(Math.abs((amountBox?.x ?? 0) - (procedureBox?.x ?? 0))).toBeLessThan(2);
+	expect(procedureBox?.y ?? 0).toBeGreaterThanOrEqual(
+		(amountBox?.y ?? 0) + (amountBox?.height ?? 0)
+	);
 });
 
 test('approves an A value definition without sending an actor field', async ({ page }) => {

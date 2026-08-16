@@ -7,6 +7,7 @@ import type {
 	BidNoticeSummary,
 	BidType,
 	EnrichmentStatus,
+	LowerBoundRateStatus,
 	ParticipationRegion
 } from '../domain/bid-notice';
 
@@ -34,6 +35,7 @@ export interface BidNoticeSummaryDto {
 	baseAmountPublicationStatus: BaseAmountPublicationStatus;
 	aValueAcquisitionStatus: AValueAcquisitionStatus;
 	lowerBoundRate: number | null;
+	lowerBoundRateStatus: LowerBoundRateStatus;
 	participationRegionStatus: EnrichmentStatus;
 	participationRegionDisplayName: string | null;
 	participationRegions: ParticipationRegion[];
@@ -56,6 +58,7 @@ export interface BidNoticeDetailDto {
 	sourceKey: { bidNtceNo: string; bidNtceOrd: string };
 	header: {
 		noticeName: string;
+		referenceNumber: string | null;
 		bidType: BidType;
 		status: BidNoticeStatus;
 		noticeChangedAt: string | null;
@@ -63,6 +66,7 @@ export interface BidNoticeDetailDto {
 		noticeUrl: string | null;
 	};
 	amount: BidNoticeDetail['amount'];
+	procedure: BidNoticeDetail['procedure'];
 	agencies: {
 		noticeAgency: {
 			name: string | null;
@@ -76,6 +80,7 @@ export interface BidNoticeDetailDto {
 	eligibility: Omit<BidNoticeDetail['eligibility'], 'industries'> & {
 		industries: Array<{ code: string | null; name: string; mappedToMaster: boolean }>;
 	};
+	jointSupply: BidNoticeDetail['jointSupply'];
 	schedule: BidNoticeDetail['schedule'];
 	originalNotice: { available: boolean; noticeUrl: string | null };
 }
@@ -99,6 +104,7 @@ export function mapBidNoticeSummary(dto: BidNoticeSummaryDto): BidNoticeSummary 
 		baseAmountPublicationStatus: dto.baseAmountPublicationStatus,
 		aValueAcquisitionStatus: dto.aValueAcquisitionStatus,
 		lowerBoundRate: dto.lowerBoundRate,
+		lowerBoundRateStatus: dto.lowerBoundRateStatus,
 		participationRegionStatus: dto.participationRegionStatus,
 		participationRegionDisplayName: dto.participationRegionDisplayName,
 		participationRegions: dto.participationRegions
@@ -118,6 +124,7 @@ export function mapBidNoticeDetail(dto: BidNoticeDetailDto): BidNoticeDetail {
 			noticeUrl: dto.originalNotice.noticeUrl ?? dto.header.noticeUrl
 		},
 		amount: dto.amount,
+		procedure: dto.procedure,
 		agencies: {
 			noticeAgencyName: dto.agencies.noticeAgency.name,
 			noticeAgencyOfficerName: dto.agencies.noticeAgency.officerName,
@@ -131,6 +138,7 @@ export function mapBidNoticeDetail(dto: BidNoticeDetailDto): BidNoticeDetail {
 			...dto.eligibility,
 			industries: dto.eligibility.industries.map(({ name }) => ({ name }))
 		},
+		jointSupply: dto.jointSupply,
 		schedule: dto.schedule
 	};
 }

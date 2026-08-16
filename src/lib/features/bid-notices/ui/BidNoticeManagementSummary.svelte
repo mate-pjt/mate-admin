@@ -96,7 +96,7 @@
 			</div>
 			<div>
 				<dt>최근 실행</dt>
-				<dd>{summary.latestCollectionRunId ?? '—'}</dd>
+				<dd>{summary.latestCollectionRunId ?? '연결된 실행 없음'}</dd>
 			</div>
 			<div>
 				<dt>마지막 수집</dt>

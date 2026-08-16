@@ -2,6 +2,7 @@ import type { AdminBidNoticeSummary, BidNoticePage } from '../domain/bid-notice'
 import type {
 	BidNoticeAuditEvent,
 	BidNoticeCommandAccepted,
+	AdminBidNoticeListManagementSummary,
 	BidNoticeManagementSummary,
 	BidNoticeQualityIssues,
 	BidNoticeSourceTrace,
@@ -19,8 +20,25 @@ export interface ManagementDto extends Omit<
 	latestCollectionRunId: Identifier | null;
 }
 
+export interface ListManagementDto extends Omit<
+	AdminBidNoticeListManagementSummary,
+	'bidNoticeId' | 'latestCollectionRunId'
+> {
+	bidNoticeId?: Identifier;
+	latestCollectionRunId: Identifier | null;
+}
+
 export interface AdminBidNoticePageDto extends Omit<BidNoticePage, 'items'> {
-	items: Array<{ notice: BidNoticeSummaryDto; management: ManagementDto }>;
+	items: Array<{ notice: BidNoticeSummaryDto; management: ListManagementDto }>;
+}
+
+function mapListManagement(dto: ListManagementDto): AdminBidNoticeListManagementSummary {
+	return {
+		...dto,
+		bidNoticeId: dto.bidNoticeId == null ? undefined : String(dto.bidNoticeId),
+		latestCollectionRunId:
+			dto.latestCollectionRunId == null ? null : String(dto.latestCollectionRunId)
+	};
 }
 
 export interface QualityDto extends Omit<BidNoticeQualityIssues, 'bidNoticeId'> {
@@ -73,18 +91,12 @@ export function mapAdminBidNoticePage(
 ): BidNoticePage<AdminBidNoticeSummary> {
 	return {
 		...dto,
-		items: dto.items.map((item) => {
-			const notice = mapBidNoticeSummary(item.notice);
-			const industryDisplayName = item.notice.representativeIndustry
-				? `${item.notice.representativeIndustry.name}${item.notice.industryCount > 1 ? ` 외 ${item.notice.industryCount - 1}개` : ''}`
-				: null;
-			return {
-				notice,
-				industryDisplayName,
-				regionDisplayName: item.notice.participationRegionDisplayName,
-				management: mapManagement(item.management)
-			};
-		})
+		items: dto.items.map((item) => ({
+			notice: mapBidNoticeSummary(item.notice),
+			representativeIndustry: item.notice.representativeIndustry,
+			industryCount: item.notice.industryCount,
+			management: mapListManagement(item.management)
+		}))
 	};
 }
 
