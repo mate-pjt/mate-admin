@@ -62,7 +62,7 @@
 							</div>
 							<div>
 								<dt>Run</dt>
-								<dd>{trace.collectionRunId ?? '—'}</dd>
+								<dd>{trace.collectionRunId ?? 'Run 미연결'}</dd>
 							</div>
 							<div>
 								<dt>시도</dt>

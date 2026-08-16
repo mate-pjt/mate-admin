@@ -6,6 +6,23 @@ import type {
 	EnrichmentStatus,
 	RegionMappingStatus
 } from './bid-notice';
+import {
+	aValueStatusLabel,
+	amountPresenceLabel,
+	amountTypeLabel,
+	baseAmountStatusLabel,
+	bidNoticeDateTypeLabel,
+	bidNoticeScheduleStatusLabel,
+	bidNoticeSortLabel,
+	bidNoticeStatusLabel,
+	bidTypeLabel,
+	contractMethodLabel,
+	dataQualityFlagLabel,
+	eligibilityFlagLabel,
+	participationRegionStatusLabel,
+	quickFilterLabel,
+	regionMappingStatusLabel
+} from './bid-notice-labels';
 
 export type BidNoticeDateType = 'NOTICE_PUBLISHED' | 'BID_BEGIN' | 'BID_CLOSE' | 'OPEN';
 export type BidNoticeScheduleStatus = 'UPCOMING' | 'OPEN' | 'CLOSED' | 'OPENED';
@@ -252,55 +269,79 @@ export function getAppliedBidNoticeFilterChips(query: BidNoticeQuery): BidNotice
 	const add = (key: string, label: string) => chips.push({ key, label, pending: false });
 
 	if (query.keyword) add('keyword', `검색어: ${query.keyword}`);
-	if (query.bidType) add('bidType', `업무: ${labelOf(query.bidType, BID_TYPE_LABELS)}`);
-	if (query.statuses.length) add('status', `공고 상태 ${query.statuses.length}개`);
+	if (query.bidType) add('bidType', `업무: ${bidTypeLabel(query.bidType)}`);
+	if (query.statuses.length) {
+		add('status', selectionLabel('공고 상태', query.statuses, bidNoticeStatusLabel));
+	}
 	if (query.scheduleStatus) {
-		add('scheduleStatus', `진행: ${labelOf(query.scheduleStatus, SCHEDULE_STATUS_LABELS)}`);
+		add('scheduleStatus', `진행: ${bidNoticeScheduleStatusLabel(query.scheduleStatus)}`);
 	}
 	if (isBidNoticeDateRangeValid(query) && (query.from || query.to)) {
 		add(
 			'date',
-			`${labelOf(query.dateType, DATE_TYPE_LABELS)}: ${query.from ?? '처음'}–${query.to ?? '제한 없음'}`
+			`${bidNoticeDateTypeLabel(query.dateType)}: ${query.from ?? '처음'}–${query.to ?? '제한 없음'}`
 		);
 	}
 	if (query.contractMethods.length) {
-		add('contractMethod', `계약 방식 ${query.contractMethods.length}개`);
+		add('contractMethod', selectionLabel('계약 방식', query.contractMethods, contractMethodLabel));
 	}
 	if (
 		isBidNoticeAmountRangeValid(query) &&
 		(query.amountPresence || query.minAmount != null || query.maxAmount != null)
 	) {
-		add('amount', `${labelOf(query.amountType, AMOUNT_TYPE_LABELS)} 조건`);
+		add(
+			'amount',
+			query.amountPresence
+				? `${amountTypeLabel(query.amountType)}: ${amountPresenceLabel(query.amountPresence)}`
+				: `${amountTypeLabel(query.amountType)} 조건`
+		);
 	}
 	if (query.industryKeyword) add('industryKeyword', `업종: ${query.industryKeyword}`);
 	if (query.participationRegionKeyword) {
 		add('participationRegionKeyword', `지역: ${query.participationRegionKeyword}`);
 	}
 	if (query.eligibilityFlags.length) {
-		add('eligibilityFlag', `참가 조건 ${query.eligibilityFlags.length}개`);
+		add(
+			'eligibilityFlag',
+			selectionLabel('참가 조건', query.eligibilityFlags, eligibilityFlagLabel)
+		);
 	}
 	if (query.lowerBoundRateMin != null || query.lowerBoundRateMax != null) {
 		add('lowerBoundRate', '낙찰하한율 범위');
 	}
 	if (query.baseAmountStatuses.length) {
-		add('baseAmountStatus', `기초금액 상태 ${query.baseAmountStatuses.length}개`);
+		add(
+			'baseAmountStatus',
+			selectionLabel('기초금액 상태', query.baseAmountStatuses, baseAmountStatusLabel)
+		);
 	}
-	if (query.aValueStatuses.length) add('aValueStatus', `A값 상태 ${query.aValueStatuses.length}개`);
+	if (query.aValueStatuses.length) {
+		add('aValueStatus', selectionLabel('A값 상태', query.aValueStatuses, aValueStatusLabel));
+	}
 	if (query.participationRegionStatuses.length) {
 		add(
 			'participationRegionStatus',
-			`지역 수집 상태 ${query.participationRegionStatuses.length}개`
+			selectionLabel(
+				'지역 수집 상태',
+				query.participationRegionStatuses,
+				participationRegionStatusLabel
+			)
 		);
 	}
 	if (query.regionMappingStatuses.length) {
-		add('regionMappingStatus', `지역 매핑 상태 ${query.regionMappingStatuses.length}개`);
+		add(
+			'regionMappingStatus',
+			selectionLabel('지역 매핑 상태', query.regionMappingStatuses, regionMappingStatusLabel)
+		);
 	}
 	if (query.dataQualityFlags.length) {
-		add('dataQuality', `데이터 이상 ${query.dataQualityFlags.length}개`);
+		add('dataQuality', selectionLabel('데이터 이상', query.dataQualityFlags, dataQualityFlagLabel));
 	}
-	if (query.quickFilters.length) add('quickFilter', `빠른 필터 ${query.quickFilters.length}개`);
+	if (query.quickFilters.length) {
+		add('quickFilter', selectionLabel('빠른 필터', query.quickFilters, quickFilterLabel));
+	}
 	if (query.sort !== 'BID_CLOSE_ASC') {
-		add('sort', `정렬: ${labelOf(query.sort, SORT_LABELS)}`);
+		add('sort', `정렬: ${bidNoticeSortLabel(query.sort, query.amountType)}`);
 	}
 
 	return chips;
@@ -377,8 +418,12 @@ function enumValues<const T extends readonly string[]>(
 		.map((value) => value as T[number]);
 }
 
-function labelOf<T extends string>(value: T, labels: Record<T, string>): string {
-	return labels[value];
+function selectionLabel<T extends string>(
+	prefix: string,
+	values: T[],
+	label: (value: T) => string
+): string {
+	return values.length === 1 ? `${prefix}: ${label(values[0])}` : `${prefix} ${values.length}개`;
 }
 
 function appendValues(searchParams: URLSearchParams, key: string, values: string[]): void {
@@ -407,32 +452,3 @@ function supportedSortParameter(sort: BidNoticeSort): string {
 		AMOUNT_DESC: 'estimatedPrice,desc'
 	}[sort];
 }
-
-const BID_TYPE_LABELS: Record<BidType, string> = {
-	CONSTRUCTION: '공사',
-	SERVICE: '용역',
-	GOODS: '물품'
-};
-const SCHEDULE_STATUS_LABELS: Record<BidNoticeScheduleStatus, string> = {
-	UPCOMING: '진행 전',
-	OPEN: '투찰 중',
-	CLOSED: '마감',
-	OPENED: '개찰 완료'
-};
-const DATE_TYPE_LABELS: Record<BidNoticeDateType, string> = {
-	NOTICE_PUBLISHED: '공고 게시',
-	BID_BEGIN: '입찰 시작',
-	BID_CLOSE: '투찰 마감',
-	OPEN: '개찰'
-};
-const AMOUNT_TYPE_LABELS: Record<AmountType, string> = {
-	BUDGET: '배정예산',
-	ESTIMATED_PRICE: '추정가격',
-	BASE_PRICE: '기초금액'
-};
-const SORT_LABELS: Record<BidNoticeSort, string> = {
-	BID_CLOSE_ASC: '투찰 마감 빠른 순',
-	BID_CLOSE_DESC: '투찰 마감 늦은 순',
-	UPDATED_DESC: '최근 게시 순',
-	AMOUNT_DESC: '추정가격 높은 순'
-};

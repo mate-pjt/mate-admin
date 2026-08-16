@@ -69,6 +69,21 @@ describe('parseBidNoticeQuery', () => {
 		});
 	});
 
+	it('keeps every eligibility filter supported by the Backend contract', () => {
+		const searchParams = new URLSearchParams();
+		searchParams.append('eligibilityFlag', 'JOINT_VENTURE_MANDATORY');
+		searchParams.append('eligibilityFlag', 'PERFORMANCE_RECORD_REQUIRED');
+		searchParams.append('eligibilityFlag', 'CROSS_MARKET_ALLOWED');
+		searchParams.append('eligibilityFlag', 'PQ_REQUIRED');
+
+		expect(parseBidNoticeQuery(searchParams).eligibilityFlags).toEqual([
+			'JOINT_VENTURE_MANDATORY',
+			'PERFORMANCE_RECORD_REQUIRED',
+			'CROSS_MARKET_ALLOWED',
+			'PQ_REQUIRED'
+		]);
+	});
+
 	it('rejects calendar-invalid dates', () => {
 		const query = parseBidNoticeQuery(
 			new URLSearchParams({
@@ -242,9 +257,9 @@ describe('getPendingBidNoticeFilterChips', () => {
 
 		expect(getAppliedBidNoticeFilterChips(parseBidNoticeQuery(searchParams))).toEqual([
 			{ key: 'bidType', label: '업무: 물품', pending: false },
-			{ key: 'status', label: '공고 상태 1개', pending: false },
+			{ key: 'status', label: '공고 상태: 일반', pending: false },
 			{ key: 'scheduleStatus', label: '진행: 투찰 중', pending: false },
-			{ key: 'contractMethod', label: '계약 방식 1개', pending: false },
+			{ key: 'contractMethod', label: '계약 방식: 일반경쟁', pending: false },
 			{ key: 'amount', label: '추정가격 조건', pending: false }
 		]);
 	});

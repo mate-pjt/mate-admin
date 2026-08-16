@@ -1,4 +1,9 @@
-import type { BidType, EnrichmentStatus } from './bid-notice';
+import type {
+	BidType,
+	EnrichmentStatus,
+	SectionCollectionState,
+	ValueAvailability
+} from './bid-notice';
 
 export type PurchaseItemBusinessType = Extract<BidType, 'GOODS'>;
 export type PurchaseItemSectionStatus = EnrichmentStatus;
@@ -16,6 +21,7 @@ export interface BidNoticePurchaseItem {
 	quantity: number | null;
 	unit: string | null;
 	unitPrice: number | null;
+	unitPriceAvailability: ValueAvailability;
 	deliveryDeadline: string | null;
 	deliveryDays: number | null;
 	deliveryPlace: string | null;
@@ -26,14 +32,18 @@ export interface BidNoticePurchaseItemSection {
 	bidNoticeId: string;
 	businessType: PurchaseItemBusinessType;
 	status: PurchaseItemSectionStatus;
+	sectionCollectionState: SectionCollectionState;
 	sourceVersionAt: string | null;
 	lastSuccessfulCollectedAt: string | null;
 	summary: {
 		itemCount: number;
 		totalQuantity: number | null;
+		totalQuantityAvailability: ValueAvailability;
 		totalAmount: number | null;
+		totalAmountAvailability: ValueAvailability;
 		minUnitPrice: number | null;
 		maxUnitPrice: number | null;
+		unitPriceRangeAvailability: ValueAvailability;
 	};
 	items: BidNoticePurchaseItem[];
 	page: number;

@@ -1,14 +1,20 @@
 <script lang="ts">
 	import type { LoadError } from '$lib/api/load-error';
 	import { requestBidNoticePurchaseItemCollection } from '$lib/features/bid-notices/api/bid-notice-purchase-item-api';
-	import {
-		purchaseItemStatusLabel,
-		purchaseItemStatusTone
-	} from '$lib/features/bid-notices/domain/bid-notice-purchase-item-labels';
 	import type {
 		BidNoticePurchaseItemSection,
 		PurchaseItemCollectionRequestAccepted
 	} from '$lib/features/bid-notices/domain/bid-notice-purchase-item';
+	import {
+		availableValueLabel,
+		lastSuccessfulCollectionLabel,
+		sectionCollectionReasonLabel,
+		sectionCollectionStateLabel,
+		sectionCollectionStatusTone,
+		sectionFreshnessLabel,
+		sourceValueLabel,
+		valueAvailabilityLabel
+	} from '$lib/features/bid-notices/domain/bid-notice-labels';
 	import { formatDateTime, formatNumber } from '$lib/ui/format';
 	import ConfirmDialog from '$lib/ui/confirm-dialog/ConfirmDialog.svelte';
 	import Pagination from '$lib/ui/pagination/Pagination.svelte';
@@ -52,12 +58,30 @@
 		requestError && requestError.contextKey === contextKey ? requestError.message : null
 	);
 
-	const value = (amount: number | null) => (amount == null ? '—' : formatNumber(amount));
-	const money = (amount: number | null) => (amount == null ? '—' : `${formatNumber(amount)}원`);
+	const availableMoney = (
+		amount: number | null,
+		availability: BidNoticePurchaseItemSection['summary']['totalAmountAvailability']
+	) => availableValueLabel(availability, amount, (provided) => `${formatNumber(provided)}원`);
+	function unitPriceRange(summary: BidNoticePurchaseItemSection['summary']): string {
+		if (summary.unitPriceRangeAvailability !== 'PROVIDED') {
+			return valueAvailabilityLabel(summary.unitPriceRangeAvailability);
+		}
+		if (summary.minUnitPrice == null || summary.maxUnitPrice == null) {
+			throw new Error('PROVIDED unit price range requires minimum and maximum values');
+		}
+		return `${formatNumber(summary.minUnitPrice)}원 ~ ${formatNumber(summary.maxUnitPrice)}원`;
+	}
 	const quantity = (amount: number | null, unit: string | null) =>
-		amount == null ? '—' : `${formatNumber(amount)}${unit ? ` ${unit}` : ''}`;
-	const deliveryPeriod = (deadline: string | null, days: number | null) =>
-		[deadline, days == null ? null : `${formatNumber(days)}일`].filter(Boolean).join(' · ') || '—';
+		amount == null
+			? sourceValueLabel(amount)
+			: `${formatNumber(amount)} · 단위 ${sourceValueLabel(unit)}`;
+	const deliveryPeriod = (deadline: string | null, days: number | null) => {
+		const values = [
+			deadline == null ? null : `기한 ${deadline}`,
+			days == null ? null : `기간 ${formatNumber(days)}일`
+		].filter((value): value is string => value !== null);
+		return values.length ? values.join(' · ') : sourceValueLabel(deadline);
+	};
 
 	function requestConfirmation() {
 		if (!canRecollect || loading || requestPending || displayedAccepted) return;
@@ -116,8 +140,8 @@
 		<div class="section-actions">
 			{#if section}
 				<StatusBadge
-					label={purchaseItemStatusLabel(section.status)}
-					tone={purchaseItemStatusTone(section.status)}
+					label={sectionCollectionStateLabel(section.sectionCollectionState)}
+					tone={sectionCollectionStatusTone(section.sectionCollectionState.status)}
 				/>
 			{/if}
 			{#if canRecollect}
@@ -179,28 +203,45 @@
 			<button type="button" onclick={onretry}>다시 시도</button>
 		</div>
 	{:else if section}
-		{#if section.status === 'FETCH_FAILED'}
+		{#if section.sectionCollectionState.status === 'FAILED' || section.sectionCollectionState.status === 'PARTIALLY_FAILED'}
 			<div class="failure-notice" role="status">
-				<strong>최근 구매품목 수집에 실패했습니다.</strong>
-				<span>아래 목록은 마지막으로 정상 수집된 활성 품목입니다.</span>
+				<strong>{sectionCollectionStateLabel(section.sectionCollectionState)}</strong>
+				<span
+					>{sectionCollectionReasonLabel(section.sectionCollectionState.reasonCode)} · {sectionFreshnessLabel(
+						section.sectionCollectionState.freshness
+					)}</span
+				>
 			</div>
 		{/if}
 
 		<div class="summary-grid" aria-label="구매품목 요약">
 			<div><span>활성 품목</span><strong>{formatNumber(section.summary.itemCount)}개</strong></div>
-			<div><span>총수량</span><strong>{value(section.summary.totalQuantity)}</strong></div>
-			<div><span>총금액</span><strong>{money(section.summary.totalAmount)}</strong></div>
 			<div>
-				<span>단가 범위</span>
-				<strong
-					>{section.summary.minUnitPrice == null && section.summary.maxUnitPrice == null
-						? '—'
-						: `${money(section.summary.minUnitPrice)} ~ ${money(section.summary.maxUnitPrice)}`}</strong
+				<span>총수량</span><strong
+					>{availableValueLabel(
+						section.summary.totalQuantityAvailability,
+						section.summary.totalQuantity,
+						formatNumber
+					)}</strong
 				>
 			</div>
 			<div>
+				<span>총금액</span><strong
+					>{availableMoney(
+						section.summary.totalAmount,
+						section.summary.totalAmountAvailability
+					)}</strong
+				>
+			</div>
+			<div>
+				<span>단가 범위</span>
+				<strong>{unitPriceRange(section.summary)}</strong>
+			</div>
+			<div>
 				<span>마지막 정상 수집</span>
-				<strong>{formatDateTime(section.lastSuccessfulCollectedAt)}</strong>
+				<strong
+					>{lastSuccessfulCollectionLabel(section.sectionCollectionState, formatDateTime)}</strong
+				>
 			</div>
 		</div>
 
@@ -221,21 +262,21 @@
 						{#each section.items as item (item.key)}
 							<tr>
 								<td class="item-name">
-									<strong
-										>{item.detailedItemName ?? item.itemClassificationName ?? '품목명 없음'}</strong
-									>
+									<strong>{sourceValueLabel(item.detailedItemName)}</strong>
 									<small
-										>{item.itemClassificationNo ?? item.bidClsfcNo} · {item.detailedItemNo ?? '—'} · 순번
+										>{sourceValueLabel(item.itemClassificationName)} · 분류번호 {sourceValueLabel(
+											item.itemClassificationNo
+										)} · 세부번호 {sourceValueLabel(item.detailedItemNo)} · 순번
 										{item.productSequenceNo}</small
 									>
 								</td>
-								<td>{item.specification ?? '—'}</td>
+								<td>{sourceValueLabel(item.specification)}</td>
 								<td class="number">{quantity(item.quantity, item.unit)}</td>
-								<td class="number">{money(item.unitPrice)}</td>
+								<td class="number">{availableMoney(item.unitPrice, item.unitPriceAvailability)}</td>
 								<td>{deliveryPeriod(item.deliveryDeadline, item.deliveryDays)}</td>
 								<td>
-									<strong class="delivery-place">{item.deliveryPlace ?? '—'}</strong>
-									{#if item.deliveryCondition}<small>{item.deliveryCondition}</small>{/if}
+									<strong class="delivery-place">{sourceValueLabel(item.deliveryPlace)}</strong>
+									<small>{sourceValueLabel(item.deliveryCondition)}</small>
 								</td>
 							</tr>
 						{/each}
@@ -247,20 +288,16 @@
 				<strong
 					>{section.totalElements > 0
 						? '이 페이지에 표시할 구매품목이 없습니다.'
-						: section.status === 'UNKNOWN'
-							? '아직 수집된 구매품목이 없습니다.'
-							: section.status === 'FETCH_FAILED'
-								? '표시할 마지막 정상 품목이 없습니다.'
-								: '구매품목이 없는 공고입니다.'}</strong
+						: section.sectionCollectionState.status === 'SUCCEEDED'
+							? '구매품목이 없습니다.'
+							: sectionCollectionStateLabel(section.sectionCollectionState)}</strong
 				>
 				<p>
 					{section.totalElements > 0
 						? '페이지 번호를 이동해 품목 목록을 확인하세요.'
-						: section.status === 'UNKNOWN'
-							? '구매품목 수집이 완료되면 이곳에 목록이 표시됩니다.'
-							: section.status === 'FETCH_FAILED'
-								? '최근 수집이 실패했고 이전에 정상 수집된 품목도 없습니다.'
-								: '정상 수집 결과 품목이 확인되지 않았습니다.'}
+						: section.sectionCollectionState.status === 'SUCCEEDED'
+							? '정상 수집 결과 품목이 확인되지 않았습니다.'
+							: `${sectionCollectionReasonLabel(section.sectionCollectionState.reasonCode)} · ${sectionFreshnessLabel(section.sectionCollectionState.freshness)}`}
 				</p>
 			</div>
 		{/if}
@@ -275,7 +312,11 @@
 		{/if}
 
 		<div class="section-meta">
-			<span>공고 데이터 버전 {formatDateTime(section.sourceVersionAt)}</span>
+			{#if section.sectionCollectionState.sourceVersionAt}
+				<span
+					>공고 데이터 버전 {formatDateTime(section.sectionCollectionState.sourceVersionAt)}</span
+				>
+			{/if}
 			<span>공고 ID {section.bidNoticeId}</span>
 		</div>
 	{/if}

@@ -4,19 +4,33 @@
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
 	import { formatDateTime, formatNumber } from '$lib/ui/format';
 	import type { AdminBidNoticeSummary } from '../domain/bid-notice';
+	import {
+		purchaseItemStatusLabel,
+		purchaseItemStatusTone
+	} from '../domain/bid-notice-purchase-item-labels';
 	import BidNoticeQualityIssuePopover from './BidNoticeQualityIssuePopover.svelte';
 	import {
 		aValueStatusLabel,
 		aValueStatusTone,
 		baseAmountStatusLabel,
+		baseAmountValueLabel,
 		baseAmountStatusTone,
 		bidNoticeDataQualityLabel,
 		bidNoticeDataQualityTone,
 		bidNoticeStatusLabel,
 		bidTypeLabel,
-		enrichmentStatusLabel,
+		bidResultCompletenessLabel,
+		bidResultCompletenessTone,
+		collectedValueLabel,
+		industryCollectionLabel,
 		isBaseAmountCollectionTarget,
-		missingBasePriceLabel
+		isPurchaseItemCollectionTarget,
+		lowerBoundRateValueLabel,
+		participationRegionCollectionLabel,
+		sectionCollectionStateLabel,
+		sectionCollectionStatusTone,
+		sourceValueLabel,
+		valueAvailabilityLabel
 	} from '../domain/bid-notice-labels';
 
 	let {
@@ -51,6 +65,19 @@
 			anchorRect: (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
 		};
 	}
+
+	const sourceDateTime = (value: string | null) => sourceValueLabel(value, formatDateTime);
+	const collectionBadgeLabel = (
+		prefix: string,
+		state: AdminBidNoticeSummary['management']['displayState']['baseAmount'],
+		lastSuccessfulLabel: string
+	) => {
+		if (state.status === 'SUCCEEDED') return lastSuccessfulLabel;
+		if (state.freshness === 'STALE') {
+			return `${lastSuccessfulLabel} · ${sectionCollectionStateLabel(state)}`;
+		}
+		return `${prefix} ${sectionCollectionStateLabel(state)}`;
+	};
 </script>
 
 <!-- 링크 helper 내부에서 SvelteKit resolve()로 경로를 생성한다. -->
@@ -73,6 +100,15 @@
 		<tbody>
 			{#each items as item (item.notice.id)}
 				{@const notice = item.notice}
+				{@const industryDisplay = industryCollectionLabel(
+					item.management.licenseLimitStatus,
+					item.representativeIndustry ? [item.representativeIndustry.name] : [],
+					item.industryCount
+				)}
+				{@const regionDisplay = participationRegionCollectionLabel(
+					notice.participationRegionStatus,
+					notice.participationRegionDisplayName
+				)}
 				<tr>
 					<td>
 						<!-- 상세 화면에서 목록 필터로 돌아갈 수 있도록 현재 검색 조건을 보존한다. -->
@@ -90,55 +126,110 @@
 						/></td
 					>
 					<td>
-						<span>{item.industryDisplayName ?? '—'}</span>
+						<span
+							>{collectedValueLabel(
+								item.management.displayState.licenseLimit,
+								industryDisplay
+							)}</span
+						>
 						<small
-							>낙찰하한율 {notice.lowerBoundRate == null ? '—' : `${notice.lowerBoundRate}%`}</small
+							>낙찰하한율 {lowerBoundRateValueLabel(
+								notice.lowerBoundRate,
+								notice.lowerBoundRateStatus
+							)}</small
 						>
 					</td>
 					<td>
-						<span>{notice.noticeAgencyName ?? '—'}</span>
-						<small>{item.regionDisplayName ?? notice.demandAgencyName ?? '지역 정보 없음'}</small>
+						<span>{sourceValueLabel(notice.noticeAgencyName)}</span>
+						<small
+							>{collectedValueLabel(
+								item.management.displayState.participationRegion,
+								regionDisplay
+							)}</small
+						>
 					</td>
 					<td>
 						<span
-							>{!isBaseAmountCollectionTarget(notice.bidType)
-								? '기초금액 수집 비대상'
-								: notice.basePrice == null
-									? missingBasePriceLabel(notice.baseAmountPublicationStatus)
-									: `${formatNumber(notice.basePrice)}원`}</span
+							>{isBaseAmountCollectionTarget(notice.bidType)
+								? collectedValueLabel(
+										item.management.displayState.baseAmount,
+										baseAmountValueLabel(notice.basePrice, notice.baseAmountPublicationStatus)
+									)
+								: '기초금액 해당 없음'}</span
 						>
 						<small
-							>추정 {notice.estimatedPrice == null
-								? '—'
-								: `${formatNumber(notice.estimatedPrice)}원`}</small
+							>추정 {sourceValueLabel(
+								notice.estimatedPrice,
+								(value) => `${formatNumber(value)}원`
+							)}</small
+						>
+						<small
+							>사업금액 {valueAvailabilityLabel(
+								item.management.displayState.projectAmountAvailability
+							)}</small
+						>
+						<small
+							>순공사비 {valueAvailabilityLabel(
+								item.management.displayState.pureConstructionCostAvailability
+							)}</small
 						>
 					</td>
 					<td class="schedule">
-						<small>입찰 {formatDateTime(notice.bidBeginAt)}</small>
-						<strong>마감 {formatDateTime(notice.bidCloseAt)}</strong>
-						<small>개찰 {formatDateTime(notice.openAt)}</small>
+						<small>입찰 {sourceDateTime(notice.bidBeginAt)}</small>
+						<strong>마감 {sourceDateTime(notice.bidCloseAt)}</strong>
+						<small>개찰 {sourceDateTime(notice.openAt)}</small>
 					</td>
 					<td>
 						<div class="enrichment-badges">
 							{#if isBaseAmountCollectionTarget(notice.bidType)}
 								<StatusBadge
-									label={baseAmountStatusLabel(notice.baseAmountPublicationStatus)}
-									tone={baseAmountStatusTone(notice.baseAmountPublicationStatus)}
+									label={collectionBadgeLabel(
+										'기초',
+										item.management.displayState.baseAmount,
+										baseAmountStatusLabel(notice.baseAmountPublicationStatus)
+									)}
+									tone={item.management.displayState.baseAmount.status === 'SUCCEEDED'
+										? baseAmountStatusTone(notice.baseAmountPublicationStatus)
+										: sectionCollectionStatusTone(item.management.displayState.baseAmount.status)}
 									compact
 								/>
 								<StatusBadge
-									label={aValueStatusLabel(notice.aValueAcquisitionStatus)}
-									tone={aValueStatusTone(notice.aValueAcquisitionStatus)}
+									label={collectionBadgeLabel(
+										'A값',
+										item.management.displayState.aValue,
+										aValueStatusLabel(notice.aValueAcquisitionStatus)
+									)}
+									tone={item.management.displayState.aValue.status === 'SUCCEEDED'
+										? aValueStatusTone(notice.aValueAcquisitionStatus)
+										: sectionCollectionStatusTone(item.management.displayState.aValue.status)}
 									compact
 								/>
-							{:else}
-								<StatusBadge label="기초금액·A값 수집 비대상" tone="neutral" compact />
 							{/if}
+							{#if isPurchaseItemCollectionTarget(notice.bidType)}
+								<StatusBadge
+									label={collectionBadgeLabel(
+										'품목',
+										item.management.displayState.purchaseItem,
+										purchaseItemStatusLabel(item.management.displayState.purchaseItemStatus)
+									)}
+									tone={item.management.displayState.purchaseItem.status === 'SUCCEEDED'
+										? purchaseItemStatusTone(item.management.displayState.purchaseItemStatus)
+										: sectionCollectionStatusTone(item.management.displayState.purchaseItem.status)}
+									compact
+								/>
+							{/if}
+							<StatusBadge
+								label={collectionBadgeLabel(
+									'결과',
+									item.management.displayState.bidResult,
+									bidResultCompletenessLabel(item.management.displayState.bidResultCompleteness)
+								)}
+								tone={item.management.displayState.bidResult.status === 'SUCCEEDED'
+									? bidResultCompletenessTone(item.management.displayState.bidResultCompleteness)
+									: sectionCollectionStatusTone(item.management.displayState.bidResult.status)}
+								compact
+							/>
 						</div>
-						<small class:failed={notice.participationRegionStatus === 'FETCH_FAILED'}
-							>{notice.participationRegionDisplayName ?? '참가 지역 확인 중'} ·
-							{enrichmentStatusLabel(notice.participationRegionStatus)}</small
-						>
 					</td>
 					<td>
 						{#if item.management.qualityIssueCount > 0}
@@ -164,7 +255,11 @@
 							/>
 							<small>이슈 없음</small>
 						{/if}
-						<small>수집 {formatDateTime(item.management.lastCollectedAt)}</small>
+						<small
+							>수집 {item.management.lastCollectedAt == null
+								? '이력 없음'
+								: formatDateTime(item.management.lastCollectedAt)}</small
+						>
 					</td>
 				</tr>
 			{/each}
@@ -250,10 +345,6 @@
 		margin: 4px 0;
 		color: var(--danger);
 		font-size: var(--font-size-body-sm);
-	}
-	td small.failed {
-		color: var(--danger);
-		font-weight: var(--font-weight-semibold);
 	}
 	td small {
 		margin-top: 4px;
