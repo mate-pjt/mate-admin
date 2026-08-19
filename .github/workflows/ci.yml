@@ -2,9 +2,35 @@ name: CI
 
 on:
   pull_request:
+    paths:
+      - "src/**"
+      - "static/**"
+      - "tests/**"
+      - "*.js"
+      - "*.json"
+      - "*.ts"
+      - ".env.example"
+      - ".npmrc"
+      - ".nvmrc"
+      - ".prettierignore"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "static/**"
+      - "tests/**"
+      - "*.js"
+      - "*.json"
+      - "*.ts"
+      - ".env.example"
+      - ".npmrc"
+      - ".nvmrc"
+      - ".prettierignore"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
 
 permissions:
   contents: read

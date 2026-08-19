@@ -10,17 +10,26 @@
 
 - design, implement, test, review는 각 Linear child의 별도 task에서 수행한다.
 - design과 implement는 정의된 gate에서 사용자 승인을 받는다.
+- implement는 완료 보고 전에 `.agents/skills/implementation-self-audit/SKILL.md`를 실행해 승인 계약과 최종 diff를 근거 기반으로 재검산한다.
+- implement는 새로 만들거나 의미를 바꾼 모든 production 함수를 검토하고, route load·API·state policy·event handler·비직관적 helper에는 역할 중심의 한국어 JSDoc 또는 이유 주석을 남긴다.
 - test와 review는 코드, 계약, diff, 실행 결과를 독립적으로 판단한다.
 - inspect, commit, push, PR은 총괄 task에서 수행한다.
 - 상태는 구현 시작부터 local QC까지 `In Progress`, PR 생성 후 `In Review`, clean CI와 최종 diff 확인 후 `Ready to Merge`, 사용자 merge 후 `Done`으로 기록한다.
 
 ## Validation
 
-- implement는 현재 coding step에 맞춘 check와 test를 실행한다.
+- implement는 현재 coding step에 맞춘 check와 test를 실행하고 최종 self-audit을 `PASS`, `FAIL`, `N/A + 근거`로 제출한다.
+- Self-audit에 미해결 `FAIL`이 있으면 구현 완료로 보고하거나 test workflow로 인계하지 않는다.
 - test는 승인된 PR slice test matrix를 실행한다.
 - review는 언어·프레임워크, 아키텍처·인프라·책임, 도메인·보안, 검증 무결성을 확인하고 `path:line` finding을 남긴다.
 - inspect는 PR 직전 전체 local QC를 한 번 실행한다.
-- PR CI는 clean checkout에서 전체 suite를 한 번 실행한다.
+- inspect는 PR 본문과 별도로 최종 diff 기준의 `개발자 인수 요약`을 사용자에게 제공한다.
+  - `핵심 비즈니스·도메인 규칙`: 기능 결과를 한 줄로 먼저 말하고 중요한 판단과 불변식 2~4개를 사용자·도메인 의미부터 설명한다. 해당 규칙이 없는 harness·infrastructure 변경은 핵심 운영 계약으로 대체한다.
+  - `실제 동작 흐름`: 정상 경로를 사용자 입력 → route load·API → 핵심 state 판단 → 화면 결과 순서로 연결하고, 이해에 필요한 중요한 실패·재시도 경로만 한 갈래 덧붙인다.
+  - `꼭 볼 코드`: 변경 규모에 따라 실행 흐름 순서대로 1~5개의 `path:line`을 고르고 각 위치가 어떤 질문에 답하는지 설명한다. UI 파일 목록보다 policy와 상태 전이를 우선한다.
+  - `검증 결과와 남은 위험`: 핵심 규칙을 test·review evidence와 연결하고 아직 보장하지 못한 실제 제약만 남긴다.
+  - 승인 계약과 최종 evidence에 추적 가능한 내용만 사용하고, 기본 분량은 5분 안에 읽을 수 있는 한 화면으로 제한한다. 전체 파일 목록·테스트 로그·workflow 진행 기록은 넣지 않는다.
+- PR CI는 제품 경로가 변경되면 clean checkout에서 전체 suite를 한 번 실행하고, 하네스-only 변경이면 dependency 설치 없이 harness self-test만 실행한다.
 - PR에 `test_pass`, `scope_violation`, `human_intervention_count`, `time_to_pass`와 위험 시나리오 evidence를 기록한다.
 
 ## Repository
@@ -32,6 +41,8 @@
 - 추상화와 의존성은 현재 PR slice가 요구하는 수준으로 도입한다.
 - 아키텍처 기준은 `docs/architecture.md`를 따른다.
 - 사용자 승인 전에는 commit, push, PR 생성과 외부 상태 변경을 수행하지 않는다.
+- Self-audit은 테스트 파일, 테스트 시나리오, 테스트 matrix를 미리 정하지 않으며 test workflow의 독립 판단을 보존한다.
+- 단순 getter, 한 줄 위임, 이름만으로 책임과 부작용이 분명한 함수에는 코드 번역식 주석을 강제하지 않으며 생략 근거를 self-audit에 남긴다.
 
 ## Inspect Commands
 
