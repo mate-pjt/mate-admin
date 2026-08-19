@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+AGREEMENTS="$ROOT_DIR/AGENTS.md"
+PRODUCT_CI="$ROOT_DIR/.github/workflows/ci.yml"
+HARNESS_CI="$ROOT_DIR/.github/workflows/harness-ci.yml"
+SELF_AUDIT="$ROOT_DIR/.agents/skills/implementation-self-audit/SKILL.md"
+
+expect_file_contains() {
+  local file="$1"
+  local expected="$2"
+  grep -Fq "$expected" "$file" || {
+    echo "FAIL: $file does not contain $expected" >&2
+    exit 1
+  }
+}
+
+expect_file_not_contains() {
+  local file="$1"
+  local unexpected="$2"
+  if grep -Fq "$unexpected" "$file"; then
+    echo "FAIL: $file unexpectedly contains $unexpected" >&2
+    exit 1
+  fi
+}
+
+expect_file_contains "$AGREEMENTS" "개발자 인수 요약"
+expect_file_contains "$AGREEMENTS" "핵심 비즈니스·도메인 규칙"
+expect_file_contains "$AGREEMENTS" "핵심 운영 계약으로 대체"
+expect_file_contains "$AGREEMENTS" "실제 동작 흐름"
+expect_file_contains "$AGREEMENTS" "중요한 실패·재시도 경로만 한 갈래"
+expect_file_contains "$AGREEMENTS" "변경 규모에 따라 실행 흐름 순서대로 1~5개의"
+expect_file_contains "$AGREEMENTS" "어떤 질문에 답하는지 설명"
+expect_file_contains "$AGREEMENTS" "검증 결과와 남은 위험"
+expect_file_contains "$AGREEMENTS" "5분 안에 읽을 수 있는 한 화면"
+expect_file_contains "$AGREEMENTS" "하네스-only 변경이면 dependency 설치 없이 harness self-test만 실행"
+expect_file_contains "$AGREEMENTS" ".agents/skills/implementation-self-audit/SKILL.md"
+expect_file_contains "$AGREEMENTS" 'PASS`, `FAIL`, `N/A + 근거'
+expect_file_contains "$AGREEMENTS" "역할 중심의 한국어 JSDoc 또는 이유 주석"
+expect_file_contains "$SELF_AUDIT" "Admin Implementation Self-Audit"
+expect_file_contains "$SELF_AUDIT" "Do not prescribe test files, scenarios, or a test matrix"
+
+expect_file_contains "$PRODUCT_CI" "paths:"
+expect_file_contains "$PRODUCT_CI" '"src/**"'
+expect_file_contains "$PRODUCT_CI" '"static/**"'
+expect_file_contains "$PRODUCT_CI" '"tests/**"'
+expect_file_contains "$PRODUCT_CI" '"pnpm-lock.yaml"'
+
+expect_file_contains "$HARNESS_CI" '".agents/**"'
+expect_file_contains "$HARNESS_CI" '"AGENTS.md"'
+expect_file_contains "$HARNESS_CI" '".github/workflows/**"'
+expect_file_contains "$HARNESS_CI" "bash .agents/bin/harness-self-test"
+expect_file_not_contains "$HARNESS_CI" "pnpm install"
+expect_file_not_contains "$HARNESS_CI" "pnpm check"
+
+echo "Harness self-test passed."
