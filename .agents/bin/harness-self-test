@@ -38,6 +38,10 @@ expect_file_contains "$AGREEMENTS" "하네스-only 변경이면 dependency 설�
 expect_file_contains "$AGREEMENTS" ".agents/skills/implementation-self-audit/SKILL.md"
 expect_file_contains "$AGREEMENTS" 'PASS`, `FAIL`, `N/A + 근거'
 expect_file_contains "$AGREEMENTS" "역할 중심의 한국어 JSDoc 또는 이유 주석"
+expect_file_contains "$AGREEMENTS" "cross-repo read-only"
+expect_file_contains "$AGREEMENTS" "mate-frontend"
+expect_file_contains "$AGREEMENTS" "공식 launcher"
+expect_file_contains "$AGREEMENTS" "사용자가 시작한 process는 종료하지 않는다"
 expect_file_contains "$SELF_AUDIT" "Admin Implementation Self-Audit"
 expect_file_contains "$SELF_AUDIT" "Do not prescribe test files, scenarios, or a test matrix"
 
