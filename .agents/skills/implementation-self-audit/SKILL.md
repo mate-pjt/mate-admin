@@ -18,20 +18,20 @@ Run this after production implementation and focused validation. It verifies imp
 
 Report every row as `PASS`, `FAIL`, or `N/A` with concrete evidence. `N/A` requires a reason.
 
-| Area | Required decision |
-| --- | --- |
-| Approved contract | Every approved screen, section, field, filter, command, and navigation behavior is implemented and traceable to the final diff. |
-| Scope | No unapproved route, feature, dependency, styling system, API contract, or compatibility change was introduced. |
-| Responsibilities | Route loading, feature API, domain mapping, state policy, and UI rendering remain in their owning boundaries; components do not accumulate unrelated orchestration. |
-| API contract | Common response envelopes, request parameters, enum values, nullable fields, errors, pagination, sorting, and section endpoints match Backend behavior. |
-| State and value semantics | Loading, ready, empty, not applicable, not collected, failed, stale, and unavailable states are distinguished using Backend facts rather than UI guesses. |
-| Interaction safety | Destructive or expensive commands require the approved confirmation, duplicate submission is controlled, and success/failure feedback reflects the real outcome. |
-| UX and accessibility | Content hierarchy, labels, keyboard access, focus, dialogs/popovers, overflow, responsive layout, and text fitting remain usable at supported viewports. |
-| Security and privacy | Credentials, internal payloads, source JSON, restricted URLs, and sensitive operational details are not exposed or persisted in browser storage without an approved contract. |
-| Function documentation | Every new or meaningfully changed production function was reviewed; route, API, state, event, and non-obvious helpers have current Korean JSDoc or reason comments, and omissions are limited to self-explanatory one-line code. |
-| Maintainability | Feature-first placement, names, component size, repeated formatting, comments, and abstractions match repository patterns and keep future changes local. |
-| Validation integrity | Focused validation exercised the changed production boundary without weakening UI behavior, fixtures, or existing expectations merely to pass. |
-| Residual risk | Unverified browser behavior, Backend dependency, data-shape assumption, or deferred work is explicitly reported. |
+| Area                      | Required decision                                                                                                                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approved contract         | Every approved screen, section, field, filter, command, and navigation behavior is implemented and traceable to the final diff.                                                                                                  |
+| Scope                     | No unapproved route, feature, dependency, styling system, API contract, or compatibility change was introduced.                                                                                                                  |
+| Responsibilities          | Route loading, feature API, domain mapping, state policy, and UI rendering remain in their owning boundaries; components do not accumulate unrelated orchestration.                                                              |
+| API contract              | Common response envelopes, request parameters, enum values, nullable fields, errors, pagination, sorting, and section endpoints match Backend behavior.                                                                          |
+| State and value semantics | Loading, ready, empty, not applicable, not collected, failed, stale, and unavailable states are distinguished using Backend facts rather than UI guesses.                                                                        |
+| Interaction safety        | Destructive or expensive commands require the approved confirmation, duplicate submission is controlled, and success/failure feedback reflects the real outcome.                                                                 |
+| UX and accessibility      | Content hierarchy, labels, keyboard access, focus, dialogs/popovers, overflow, responsive layout, and text fitting remain usable at supported viewports.                                                                         |
+| Security and privacy      | Credentials, internal payloads, source JSON, restricted URLs, and sensitive operational details are not exposed or persisted in browser storage without an approved contract.                                                    |
+| Function documentation    | Every new or meaningfully changed production function was reviewed; route, API, state, event, and non-obvious helpers have current Korean JSDoc or reason comments, and omissions are limited to self-explanatory one-line code. |
+| Maintainability           | Feature-first placement, names, component size, repeated formatting, comments, and abstractions match repository patterns and keep future changes local.                                                                         |
+| Validation integrity      | Focused validation exercised the changed production boundary without weakening UI behavior, fixtures, or existing expectations merely to pass.                                                                                   |
+| Residual risk             | Unverified browser behavior, Backend dependency, data-shape assumption, or deferred work is explicitly reported.                                                                                                                 |
 
 ## Gate
 

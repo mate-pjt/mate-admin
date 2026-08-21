@@ -3,10 +3,10 @@
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
-	"packageManager": "pnpm@11.3.0",
+	"packageManager": "pnpm@11.19.0",
 	"engines": {
-		"node": "22.20.0",
-		"pnpm": "11.3.0"
+		"node": "24.19.0",
+		"pnpm": "11.19.0"
 	},
 	"scripts": {
 		"dev": "vite dev",

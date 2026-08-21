@@ -22,8 +22,8 @@ Mate 서비스의 수집·처리 상태를 확인하는 SvelteKit 운영 콘솔�
 
 ## Requirements
 
-- Node.js 22.20.0
-- pnpm 11.3.0
+- Node.js 24.19.0
+- pnpm 11.19.0
 
 ```sh
 pnpm install --frozen-lockfile
