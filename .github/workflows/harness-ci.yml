@@ -3,18 +3,18 @@ name: Harness CI
 on:
   pull_request:
     paths:
-      - ".agents/**"
-      - "AGENTS.md"
-      - ".github/pull_request_template.md"
-      - ".github/workflows/**"
+      - '.agents/**'
+      - 'AGENTS.md'
+      - '.github/pull_request_template.md'
+      - '.github/workflows/**'
   push:
     branches:
       - main
     paths:
-      - ".agents/**"
-      - "AGENTS.md"
-      - ".github/pull_request_template.md"
-      - ".github/workflows/**"
+      - '.agents/**'
+      - 'AGENTS.md'
+      - '.github/pull_request_template.md'
+      - '.github/workflows/**'
 
 permissions:
   contents: read

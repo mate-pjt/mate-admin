@@ -11,7 +11,7 @@
 - design, implement, test, review는 각 Linear child의 별도 task에서 수행한다.
 - design과 implement는 정의된 gate에서 사용자 승인을 받는다.
 - implement는 완료 보고 전에 `.agents/skills/implementation-self-audit/SKILL.md`를 실행해 승인 계약과 최종 diff를 근거 기반으로 재검산한다.
-- implement는 새로 만들거나 의미를 바꾼 모든 production 함수를 검토하고, route load·API·state policy·event handler·비직관적 helper에는 역할 중심의 한국어 JSDoc 또는 이유 주석을 남긴다.
+- implement는 새로 만들거나 의미를 바꾼 모든 production 함수를 검토하고, route load·API·state policy·event handler·비직관적 helper에는 역할 중심의 한국어 JSDoc 또는 이유 주석을 남긴다. 주석은 내부 component·mapper·state 이름만 나열하지 않고 실제 사용자 입력·Backend 사실, 핵심 판단, 만들어지는 화면 결과를 평이한 한국어로 설명한다.
 - test와 review는 코드, 계약, diff, 실행 결과를 독립적으로 판단한다.
 - inspect, commit, push, PR은 총괄 task에서 수행한다.
 - 상태는 구현 시작부터 local QC까지 `In Progress`, PR 생성 후 `In Review`, clean CI와 최종 diff 확인 후 `Ready to Merge`, 사용자 merge 후 `Done`으로 기록한다.
@@ -25,8 +25,9 @@
 - inspect는 PR 직전 전체 local QC를 한 번 실행한다.
 - inspect는 PR 본문과 별도로 최종 diff 기준의 `개발자 인수 요약`을 사용자에게 제공한다.
   - `핵심 비즈니스·도메인 규칙`: 기능 결과를 한 줄로 먼저 말하고 중요한 판단과 불변식 2~4개를 사용자·도메인 의미부터 설명한다. 해당 규칙이 없는 harness·infrastructure 변경은 핵심 운영 계약으로 대체한다.
-  - `실제 동작 흐름`: 정상 경로를 사용자 입력 → route load·API → 핵심 state 판단 → 화면 결과 순서로 연결하고, 이해에 필요한 중요한 실패·재시도 경로만 한 갈래 덧붙인다.
-  - `꼭 볼 코드`: 변경 규모에 따라 실행 흐름 순서대로 1~5개의 `path:line`을 고르고 각 위치가 어떤 질문에 답하는지 설명한다. UI 파일 목록보다 policy와 상태 전이를 우선한다.
+  - `실제 동작 흐름`: 정상 경로를 4~7단계로 연결한다. 각 단계는 실제 사용자 입력·URL·Backend 응답, 그 값으로 수행한 계약 검증·상태 판단·표시 변환, 다음 단계나 화면에 넘긴 결과를 설명한다. `route → API → mapper → component` 같은 구성요소 이름만 나열하지 않으며, 이해에 필요한 중요한 실패·재시도 경로만 한 갈래 덧붙인다.
+  - `꼭 볼 코드`: 변경 규모에 따라 실행 흐름 순서대로 1개에서 5개의 `path:line`을 고른다. 각 링크 뒤에 해당 코드가 받는 값·상태, 핵심 조건·분기·계약 검증·표시 변환·상태 전이, 보존하는 UX/API 불변식 또는 만드는 화면 결과를 1문장에서 3문장으로 설명한다. 각 위치가 어떤 질문에 답하는지 설명하되, 파일 역할이나 "어떤 질문에 답하는지"만 적고 끝내지 않는다. UI 파일 목록보다 policy와 상태 전이를 우선한다.
+  - 코드 식별자와 `mapper`, `state policy`, `derived state` 같은 내부 용어는 설명의 주어로만 사용하지 않는다. 필요하면 실제 사용자·도메인 뜻을 먼저 풀어 쓰고 정확한 identifier를 뒤에 덧붙인다.
   - `검증 결과와 남은 위험`: 핵심 규칙을 test·review evidence와 연결하고 아직 보장하지 못한 실제 제약만 남긴다.
   - 승인 계약과 최종 evidence에 추적 가능한 내용만 사용하고, 기본 분량은 5분 안에 읽을 수 있는 한 화면으로 제한한다. 전체 파일 목록·테스트 로그·workflow 진행 기록은 넣지 않는다.
 - PR CI는 제품 경로가 변경되면 clean checkout에서 전체 suite를 한 번 실행하고, 하네스-only 변경이면 dependency 설치 없이 harness self-test만 실행한다.

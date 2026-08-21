@@ -12,11 +12,10 @@
 	import {
 		aValueStatusLabel,
 		aValueStatusTone,
-		baseAmountStatusLabel,
-		baseAmountValueLabel,
-		baseAmountStatusTone,
+		adminBidNoticeBaseAmountPresentation,
 		bidNoticeDataQualityLabel,
 		bidNoticeDataQualityTone,
+		bidNoticeStatusDescription,
 		bidNoticeStatusLabel,
 		bidTypeLabel,
 		bidResultCompletenessLabel,
@@ -41,29 +40,49 @@
 		currentSearch?: string;
 	} = $props();
 	let qualityPopover = $state<{
+		rowKey: string;
 		bidNoticeId: string;
 		noticeName: string;
 		anchorRect: DOMRect;
 	} | null>(null);
+	let dismissedStatusHelp = $state<string | null>(null);
 
-	function detailHref(id: string): string {
+	/** 분류 identity와 현재 목록 URL을 상세 이동 query에 함께 보존한다. */
+	function detailHref(item: AdminBidNoticeSummary): string {
 		const listHref = `${resolve('/bid-notices')}${currentSearch}`;
 		const detailParams = new SvelteURLSearchParams();
+		if (item.row.bidClsfcNo) detailParams.set('bidClsfcNo', item.row.bidClsfcNo);
 		detailParams.set('returnTo', listHref);
-		return `${resolve(`/bid-notices/${id}`)}?${detailParams.toString()}`;
+		return `${resolve(`/bid-notices/${item.notice.id}`)}?${detailParams.toString()}`;
 	}
 
+	/** 같은 공고의 분류 행별 popover interaction state가 충돌하지 않게 전환한다. */
 	function toggleQualityIssues(event: MouseEvent, item: AdminBidNoticeSummary): void {
 		event.stopPropagation();
-		if (qualityPopover?.bidNoticeId === item.notice.id) {
+		if (qualityPopover?.rowKey === item.row.key) {
 			qualityPopover = null;
 			return;
 		}
 		qualityPopover = {
+			rowKey: item.row.key,
 			bidNoticeId: item.notice.id,
 			noticeName: item.notice.noticeName,
 			anchorRect: (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
 		};
+	}
+
+	/** focus를 강제로 이동하지 않고 Escape로 현재 행의 상태 설명만 닫는다. */
+	function dismissStatusTooltip(event: KeyboardEvent, rowKey: string): void {
+		if (event.key !== 'Escape') return;
+		dismissedStatusHelp = rowKey;
+		event.stopPropagation();
+	}
+
+	/** 실제 분류가 둘 이상인 펼쳐진 행에만 Backend identity suffix를 붙인다. */
+	function rowTitle(item: AdminBidNoticeSummary): string {
+		return item.row.knownClassificationCount >= 2 && item.row.bidClsfcNo
+			? `${item.notice.noticeName} [${item.row.bidClsfcNo}분류]`
+			: item.notice.noticeName;
 	}
 
 	const sourceDateTime = (value: string | null) => sourceValueLabel(value, formatDateTime);
@@ -98,8 +117,11 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each items as item (item.notice.id)}
+			{#each items as item (item.row.key)}
 				{@const notice = item.notice}
+				{@const title = rowTitle(item)}
+				{@const baseAmount = adminBidNoticeBaseAmountPresentation(item.row, item.management)}
+				{@const statusDescription = bidNoticeStatusDescription(notice.status)}
 				{@const industryDisplay = industryCollectionLabel(
 					item.management.licenseLimitStatus,
 					item.representativeIndustry ? [item.representativeIndustry.name] : [],
@@ -109,23 +131,40 @@
 					notice.participationRegionStatus,
 					notice.participationRegionDisplayName
 				)}
-				<tr>
-					<td>
+				<tr id={`bid-notice-row-${item.row.key}`}>
+					<td data-label="공고">
 						<!-- 상세 화면에서 목록 필터로 돌아갈 수 있도록 현재 검색 조건을 보존한다. -->
-						<a href={detailHref(notice.id)}>{notice.noticeName}</a>
+						<a href={detailHref(item)}>{title}</a>
 						<small>{notice.bidNtceNo}-{notice.bidNtceOrd} · {bidTypeLabel(notice.bidType)}</small>
 					</td>
-					<td
-						><StatusBadge
-							label={bidNoticeStatusLabel(notice.status)}
-							tone={notice.status === 'CANCELLED'
-								? 'danger'
-								: notice.status === 'MODIFIED' || notice.status === 'REBID'
-									? 'warning'
-									: 'success'}
-						/></td
-					>
-					<td>
+					<td data-label="상태">
+						{#if statusDescription}
+							<button
+								type="button"
+								class:dismissed={dismissedStatusHelp === item.row.key}
+								class="status-help"
+								aria-describedby={`notice-status-description-${item.row.key}`}
+								onkeydown={(event) => dismissStatusTooltip(event, item.row.key)}
+								onblur={() => (dismissedStatusHelp = null)}
+							>
+								<StatusBadge
+									label={bidNoticeStatusLabel(notice.status)}
+									tone={notice.status === 'CANCELLED' ? 'danger' : 'warning'}
+								/>
+								<span
+									class="status-tooltip"
+									role="tooltip"
+									id={`notice-status-description-${item.row.key}`}>{statusDescription}</span
+								>
+							</button>
+						{:else}
+							<StatusBadge
+								label={bidNoticeStatusLabel(notice.status)}
+								tone={notice.status === 'REBID' ? 'warning' : 'success'}
+							/>
+						{/if}
+					</td>
+					<td data-label="업종">
 						<span
 							>{collectedValueLabel(
 								item.management.displayState.licenseLimit,
@@ -139,7 +178,7 @@
 							)}</small
 						>
 					</td>
-					<td>
+					<td data-label="발주처·지역">
 						<span>{sourceValueLabel(notice.noticeAgencyName)}</span>
 						<small
 							>{collectedValueLabel(
@@ -148,15 +187,9 @@
 							)}</small
 						>
 					</td>
-					<td>
-						<span
-							>{isBaseAmountCollectionTarget(notice.bidType)
-								? collectedValueLabel(
-										item.management.displayState.baseAmount,
-										baseAmountValueLabel(notice.basePrice, notice.baseAmountPublicationStatus)
-									)
-								: '기초금액 해당 없음'}</span
-						>
+					<td data-label="금액">
+						<span>{baseAmount.value}</span>
+						{#if baseAmount.context}<small>{baseAmount.context}</small>{/if}
 						<small
 							>추정 {sourceValueLabel(
 								notice.estimatedPrice,
@@ -164,8 +197,9 @@
 							)}</small
 						>
 						<small
-							>사업금액 {valueAvailabilityLabel(
-								item.management.displayState.projectAmountAvailability
+							>예산금액/배정예산 {sourceValueLabel(
+								notice.budgetAmount,
+								(value) => `${formatNumber(value)}원`
 							)}</small
 						>
 						<small
@@ -174,23 +208,19 @@
 							)}</small
 						>
 					</td>
-					<td class="schedule">
+					<td class="schedule" data-label="입찰 일정">
 						<small>입찰 {sourceDateTime(notice.bidBeginAt)}</small>
 						<strong>마감 {sourceDateTime(notice.bidCloseAt)}</strong>
 						<small>개찰 {sourceDateTime(notice.openAt)}</small>
 					</td>
-					<td>
+					<td data-label="보강 상태">
 						<div class="enrichment-badges">
 							{#if isBaseAmountCollectionTarget(notice.bidType)}
 								<StatusBadge
-									label={collectionBadgeLabel(
-										'기초',
-										item.management.displayState.baseAmount,
-										baseAmountStatusLabel(notice.baseAmountPublicationStatus)
-									)}
-									tone={item.management.displayState.baseAmount.status === 'SUCCEEDED'
-										? baseAmountStatusTone(notice.baseAmountPublicationStatus)
-										: sectionCollectionStatusTone(item.management.displayState.baseAmount.status)}
+									label={baseAmount.context
+										? `${baseAmount.value} · ${baseAmount.context}`
+										: baseAmount.value}
+									tone={baseAmount.tone}
 									compact
 								/>
 								<StatusBadge
@@ -231,12 +261,12 @@
 							/>
 						</div>
 					</td>
-					<td>
+					<td data-label="운영 점검">
 						{#if item.management.qualityIssueCount > 0}
 							<button
 								type="button"
 								class="quality-link"
-								aria-expanded={qualityPopover?.bidNoticeId === notice.id}
+								aria-expanded={qualityPopover?.rowKey === item.row.key}
 								onclick={(event) => toggleQualityIssues(event, item)}
 								aria-label={`${notice.noticeName} 품질 이슈 ${item.management.qualityIssueCount}건 보기`}
 							>
@@ -323,6 +353,32 @@
 		text-decoration: none;
 		cursor: pointer;
 	}
+	td button.status-help {
+		position: relative;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		font: inherit;
+		cursor: help;
+	}
+	.status-tooltip {
+		display: none;
+		width: min(280px, calc(100vw - 48px));
+		margin-top: 8px;
+		padding: 9px 10px;
+		border-radius: 6px;
+		background: var(--grayscale-900);
+		color: var(--basic-white);
+		font-size: var(--font-size-caption);
+		font-weight: var(--font-weight-regular);
+		line-height: var(--line-height-140);
+		text-align: left;
+		white-space: normal;
+	}
+	.status-help:not(.dismissed):hover .status-tooltip,
+	.status-help:not(.dismissed):focus-visible .status-tooltip {
+		display: block;
+	}
 	td button.quality-link:hover small,
 	td button.quality-link:focus-visible small {
 		color: var(--primary-700);
@@ -358,5 +414,97 @@
 		margin: -1px;
 		overflow: hidden;
 		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+	@media (max-width: 760px) {
+		.table-region {
+			width: 100%;
+			box-sizing: border-box;
+			overflow: visible;
+			background: var(--grayscale-50);
+		}
+		table,
+		tbody,
+		tr,
+		td {
+			display: block;
+			width: 100%;
+			box-sizing: border-box;
+		}
+		table {
+			min-width: 0;
+		}
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0, 0, 0, 0);
+		}
+		thead tr,
+		thead th {
+			display: block;
+			width: 1px;
+			height: 1px;
+			padding: 0;
+			border: 0;
+		}
+		tbody {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 10px;
+			padding: 10px;
+		}
+		tr {
+			min-width: 0;
+			padding: 14px;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			background: var(--surface);
+		}
+		td {
+			position: relative;
+			padding: 10px 0 10px 96px;
+			border-bottom: 1px solid var(--grayscale-100);
+		}
+		td::before {
+			position: absolute;
+			top: 10px;
+			left: 0;
+			width: 84px;
+			content: attr(data-label);
+			color: var(--grayscale-600);
+			font-size: var(--font-size-caption);
+			font-weight: var(--font-weight-semibold);
+		}
+		td:first-child {
+			padding-top: 0;
+		}
+		td:first-child::before {
+			top: 0;
+		}
+		td:last-child {
+			padding-bottom: 0;
+			border-bottom: 0;
+		}
+		td a {
+			max-width: none;
+			overflow-wrap: anywhere;
+		}
+		td button.status-help {
+			display: block;
+			width: 100%;
+		}
+		td :global(.status-badge) {
+			max-width: 100%;
+			height: auto;
+			line-height: var(--line-height-140);
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		.status-tooltip {
+			width: 100%;
+			box-sizing: border-box;
+		}
 	}
 </style>

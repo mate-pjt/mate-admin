@@ -256,7 +256,23 @@ test('queries administrator bid notices and opens independent detail sections', 
 								},
 								industryCount: 1
 							},
+							row: {
+								kind: 'NOTICE',
+								bidClsfcNo: null,
+								knownClassificationCount: 0,
+								observedAt: null,
+								baseAmount: null,
+								baseAmountAvailability: 'NOT_EVALUATED'
+							},
 							management: {
+								scope: 'NOTICE',
+								knownClassificationCount: 0,
+								providedValueCount: 0,
+								minBaseAmount: null,
+								maxBaseAmount: null,
+								singleBaseAmount: null,
+								lastCompleteSnapshotAt: null,
+								classificationCatalogAvailability: 'NOT_APPLICABLE',
 								licenseLimitStatus: 'HAS_ROWS',
 								displayState: {
 									licenseLimit: completedCollectionState,
@@ -302,7 +318,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 	const noticeRow = page
 		.getByRole('row')
 		.filter({ has: page.getByRole('link', { name: '시청사 환경개선공사' }) });
-	await expect(noticeRow).toContainText('기초금액 확인 전');
+	await expect(noticeRow).toContainText('기초금액 판정 전');
 	await expect(noticeRow).toContainText('A값 기초금액 대기');
 	await expect(page.getByLabel('2페이지')).toHaveAttribute(
 		'href',
@@ -370,17 +386,22 @@ test('renders the administrator list from explicit collection and availability s
 		id,
 		name,
 		bidType,
+		status = 'NORMAL',
 		licenseLimitStatus,
 		participationRegionStatus,
 		participationRegionDisplayName,
 		basePrice = null,
 		baseAmountPublicationStatus = 'UNCHECKED',
 		aValueAcquisitionStatus = 'WAITING_BASE_AMOUNT',
+		bidClsfcNo = null,
+		knownClassificationCount = 0,
+		baseAmountAvailability = basePrice == null ? 'NOT_EVALUATED' : 'PROVIDED',
 		displayState
 	}: {
 		id: number;
 		name: string;
 		bidType: 'CONSTRUCTION' | 'GOODS' | 'SERVICE';
+		status?: 'NORMAL' | 'MODIFIED' | 'CANCELLED' | 'REBID';
 		licenseLimitStatus: 'UNKNOWN' | 'HAS_ROWS' | 'NO_ROWS' | 'FETCH_FAILED';
 		participationRegionStatus: 'UNKNOWN' | 'HAS_ROWS' | 'NO_ROWS' | 'FETCH_FAILED';
 		participationRegionDisplayName: string | null;
@@ -393,6 +414,15 @@ test('renders the administrator list from explicit collection and availability s
 			| 'APPLICABILITY_UNKNOWN'
 			| 'RECONCILIATION_REQUIRED'
 			| 'RECHECK_EXHAUSTED';
+		bidClsfcNo?: string | null;
+		knownClassificationCount?: number;
+		baseAmountAvailability?:
+			| 'PROVIDED'
+			| 'NOT_EVALUATED'
+			| 'SOURCE_NOT_PROVIDED'
+			| 'NOT_APPLICABLE'
+			| 'INCOMPLETE_INPUT'
+			| 'INVALID_SOURCE';
 		displayState: Record<string, unknown>;
 	}) => ({
 		notice: {
@@ -401,7 +431,7 @@ test('renders the administrator list from explicit collection and availability s
 			bidNtceOrd: '00',
 			noticeName: name,
 			bidType,
-			status: 'NORMAL',
+			status,
 			noticeAgencyName: '조달청',
 			demandAgencyName: '수요기관',
 			bidBeginAt: null,
@@ -423,7 +453,28 @@ test('renders the administrator list from explicit collection and availability s
 					: null,
 			industryCount: licenseLimitStatus === 'HAS_ROWS' ? 1 : 0
 		},
+		row: {
+			kind: bidClsfcNo == null ? 'NOTICE' : 'CLASSIFICATION',
+			bidClsfcNo,
+			knownClassificationCount,
+			observedAt: bidClsfcNo == null ? null : '2026-08-15T09:00:00+09:00',
+			baseAmount: basePrice,
+			baseAmountAvailability
+		},
 		management: {
+			scope: bidType === 'CONSTRUCTION' ? 'NOTICE' : 'CLASSIFICATION',
+			knownClassificationCount,
+			providedValueCount: baseAmountAvailability === 'PROVIDED' ? 1 : 0,
+			minBaseAmount: baseAmountAvailability === 'PROVIDED' ? basePrice : null,
+			maxBaseAmount: baseAmountAvailability === 'PROVIDED' ? basePrice : null,
+			singleBaseAmount: baseAmountAvailability === 'PROVIDED' ? basePrice : null,
+			lastCompleteSnapshotAt: null,
+			classificationCatalogAvailability:
+				bidType === 'CONSTRUCTION'
+					? 'NOT_APPLICABLE'
+					: knownClassificationCount === 0
+						? 'SOURCE_NOT_PROVIDED'
+						: 'PROVIDED',
 			licenseLimitStatus,
 			displayState,
 			dataQualityStatus: 'HEALTHY',
@@ -452,6 +503,7 @@ test('renders the administrator list from explicit collection and availability s
 							id: 101,
 							name: '상태 진행 공사',
 							bidType: 'CONSTRUCTION',
+							status: 'MODIFIED',
 							licenseLimitStatus: 'HAS_ROWS',
 							participationRegionStatus: 'UNKNOWN',
 							participationRegionDisplayName: null,
@@ -475,6 +527,9 @@ test('renders the administrator list from explicit collection and availability s
 							id: 102,
 							name: '품목 없는 물품',
 							bidType: 'GOODS',
+							bidClsfcNo: '7',
+							knownClassificationCount: 1,
+							baseAmountAvailability: 'SOURCE_NOT_PROVIDED',
 							licenseLimitStatus: 'NO_ROWS',
 							participationRegionStatus: 'NO_ROWS',
 							participationRegionDisplayName: '지역 제한 없음',
@@ -492,25 +547,51 @@ test('renders the administrator list from explicit collection and availability s
 							}
 						}),
 						listItem({
-							id: 103,
-							name: '품목 있는 물품',
-							bidType: 'GOODS',
-							licenseLimitStatus: 'HAS_ROWS',
-							participationRegionStatus: 'HAS_ROWS',
-							participationRegionDisplayName: '서울특별시',
+							id: 105,
+							name: '취소된 용역',
+							bidType: 'SERVICE',
+							status: 'CANCELLED',
+							licenseLimitStatus: 'UNKNOWN',
+							participationRegionStatus: 'UNKNOWN',
+							participationRegionDisplayName: null,
 							displayState: {
-								licenseLimit: completedCollectionState,
-								participationRegion: completedCollectionState,
+								licenseLimit: notRequestedCollectionState,
+								participationRegion: notRequestedCollectionState,
 								baseAmount: notRequestedCollectionState,
 								aValue: notRequestedCollectionState,
-								purchaseItem: completedCollectionState,
-								purchaseItemStatus: 'HAS_ROWS',
-								bidResult: completedCollectionState,
-								bidResultCompleteness: 'RESULTS_AVAILABLE',
-								projectAmountAvailability: 'PROVIDED',
+								purchaseItem: notRequestedCollectionState,
+								purchaseItemStatus: 'UNKNOWN',
+								bidResult: notRequestedCollectionState,
+								bidResultCompleteness: 'NOT_EVALUATED',
+								projectAmountAvailability: 'NOT_EVALUATED',
 								pureConstructionCostAvailability: 'NOT_APPLICABLE'
 							}
 						}),
+						...['1', '2', '10'].map((bidClsfcNo, index) =>
+							listItem({
+								id: 103,
+								name: '품목 있는 물품',
+								bidType: 'GOODS',
+								bidClsfcNo,
+								knownClassificationCount: 3,
+								basePrice: 8800000 + index * 100000,
+								licenseLimitStatus: 'HAS_ROWS',
+								participationRegionStatus: 'HAS_ROWS',
+								participationRegionDisplayName: '서울특별시',
+								displayState: {
+									licenseLimit: completedCollectionState,
+									participationRegion: completedCollectionState,
+									baseAmount: completedCollectionState,
+									aValue: notRequestedCollectionState,
+									purchaseItem: completedCollectionState,
+									purchaseItemStatus: 'HAS_ROWS',
+									bidResult: completedCollectionState,
+									bidResultCompleteness: 'RESULTS_AVAILABLE',
+									projectAmountAvailability: 'PROVIDED',
+									pureConstructionCostAvailability: 'NOT_APPLICABLE'
+								}
+							})
+						),
 						listItem({
 							id: 104,
 							name: '미수집 용역',
@@ -534,7 +615,7 @@ test('renders the administrator list from explicit collection and availability s
 					],
 					page: 0,
 					size: 20,
-					totalElements: 4,
+					totalElements: 7,
 					totalPages: 1,
 					hasNext: false
 				}
@@ -542,7 +623,7 @@ test('renders the administrator list from explicit collection and availability s
 		});
 	});
 
-	await page.goto('/bid-notices');
+	await page.goto('/bid-notices?keyword=품목&bidType=GOODS&page=1');
 
 	const constructionRow = page
 		.getByRole('row')
@@ -550,39 +631,100 @@ test('renders the administrator list from explicit collection and availability s
 	await expect(constructionRow).toContainText('수집 중');
 	await expect(constructionRow).toContainText('수집 대기');
 	await expect(constructionRow).toContainText('98,000,000원');
-	await expect(constructionRow).toContainText('기초금액 공개 · 일부 수집 실패 · 이전 데이터');
+	await expect(constructionRow).toContainText('일부 수집 실패 · 이전 데이터');
 	await expect(constructionRow).toContainText('A값 획득 · 수집 실패 · 이전 데이터');
 	await expect(constructionRow).toContainText('결과 수집 실패');
-	await expect(constructionRow).toContainText('사업금액 입력 불완전');
+	await expect(constructionRow).toContainText('예산금액/배정예산 원천 미제공');
 	await expect(constructionRow).toContainText('순공사비 원천 데이터 오류');
+	const modifiedStatusHelp = constructionRow.getByRole('button', { name: /변경/ });
+	const modifiedTooltip = constructionRow.locator('[role="tooltip"]');
+	const modifiedDescriptionId = await modifiedStatusHelp.getAttribute('aria-describedby');
+	if (!modifiedDescriptionId)
+		throw new Error('변경 상태 trigger의 aria-describedby가 비어 있습니다.');
+	const modifiedTooltipId = await modifiedTooltip.getAttribute('id');
+	if (!modifiedTooltipId) throw new Error('변경 상태 tooltip의 id가 비어 있습니다.');
+	expect(modifiedDescriptionId).toBe(modifiedTooltipId);
+	await modifiedStatusHelp.focus();
+	await expect(modifiedTooltip).toBeVisible();
+	await modifiedStatusHelp.press('Escape');
+	await expect(modifiedTooltip).toBeHidden();
+	await modifiedStatusHelp.blur();
+	await expect(modifiedTooltip).toBeHidden();
+	await modifiedStatusHelp.focus();
+	await expect(modifiedTooltip).toBeVisible();
+	await modifiedStatusHelp.blur();
+	await expect(modifiedTooltip).toBeHidden();
+
+	const cancelledRow = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('link', { name: '취소된 용역' }) });
+	const cancelledStatusHelp = cancelledRow.getByRole('button', { name: /취소/ });
+	const cancelledTooltip = cancelledRow.locator('[role="tooltip"]');
+	const cancelledDescriptionId = await cancelledStatusHelp.getAttribute('aria-describedby');
+	if (!cancelledDescriptionId)
+		throw new Error('취소 상태 trigger의 aria-describedby가 비어 있습니다.');
+	const cancelledTooltipId = await cancelledTooltip.getAttribute('id');
+	if (!cancelledTooltipId) throw new Error('취소 상태 tooltip의 id가 비어 있습니다.');
+	expect(cancelledDescriptionId).toBe(cancelledTooltipId);
+	await cancelledStatusHelp.hover();
+	await expect(cancelledTooltip).toBeVisible();
+	await page.getByRole('heading', { name: '공고', exact: true }).hover();
+	await expect(cancelledTooltip).toBeHidden();
 
 	const emptyGoodsRow = page
 		.getByRole('row')
 		.filter({ has: page.getByRole('link', { name: '품목 없는 물품' }) });
 	await expect(emptyGoodsRow).toContainText('업종 제한 없음');
 	await expect(emptyGoodsRow).toContainText('지역 제한 없음');
-	await expect(emptyGoodsRow).toContainText('기초금액 해당 없음');
+	await expect(emptyGoodsRow).toContainText('기초금액 확인 전');
+	await expect(
+		emptyGoodsRow.getByRole('link', { name: '품목 없는 물품', exact: true })
+	).toHaveAttribute('href', /bidClsfcNo=7/);
+	await expect(emptyGoodsRow).not.toContainText('[7분류]');
 	await expect(emptyGoodsRow).toContainText('품목 없음');
 	await expect(emptyGoodsRow).toContainText('결과 미공개');
-	await expect(emptyGoodsRow).toContainText('사업금액 원천 미제공');
+	await expect(emptyGoodsRow).toContainText('예산금액/배정예산 원천 미제공');
 	await expect(emptyGoodsRow).toContainText('순공사비 해당 없음');
 	await expect(emptyGoodsRow).not.toContainText('기초 수집 요청 전');
 	await expect(emptyGoodsRow).not.toContainText('A값 수집 요청 전');
 
 	const populatedGoodsRow = page
 		.getByRole('row')
-		.filter({ has: page.getByRole('link', { name: '품목 있는 물품' }) });
+		.filter({ has: page.getByRole('link', { name: '품목 있는 물품 [1분류]' }) });
 	await expect(populatedGoodsRow).toContainText('품목 있음');
 	await expect(populatedGoodsRow).toContainText('결과 제공됨');
+	await expect(populatedGoodsRow).toContainText('8,800,000원');
+	const currentListUrl = `${new URL(page.url()).pathname}${new URL(page.url()).search}`;
+	for (const identity of ['1', '2', '10']) {
+		const detailLink = page.getByRole('link', { name: `품목 있는 물품 [${identity}분류]` });
+		await expect(detailLink).toBeVisible();
+		const href = await detailLink.getAttribute('href');
+		if (href === null) throw new Error(`상세 링크 href 누락: ${identity}`);
+		const detailUrl = new URL(href, page.url());
+		expect(detailUrl.searchParams.get('bidClsfcNo')).toBe(identity);
+		expect(detailUrl.searchParams.get('returnTo')).toBe(currentListUrl);
+	}
 
 	const serviceRow = page
 		.getByRole('row')
 		.filter({ has: page.getByRole('link', { name: '미수집 용역' }) });
+	await expect(
+		serviceRow.getByRole('link', { name: '미수집 용역', exact: true })
+	).not.toHaveAttribute('href', /bidClsfcNo=/);
 	await expect(serviceRow).toContainText('수집 요청 전');
+	await expect(serviceRow).toContainText('기초금액 확인 전');
 	await expect(serviceRow).toContainText('결과 수집 요청 전');
 	await expect(serviceRow).not.toContainText('기초 수집 요청 전');
 	await expect(serviceRow).not.toContainText('A값 수집 요청 전');
 	await expect(serviceRow).not.toContainText('품목 수집 요청 전');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(page.getByRole('link', { name: '품목 있는 물품 [10분류]' })).toBeVisible();
+	await expect(page.getByText('금액', { exact: true }).first()).toBeVisible();
+	expect(
+		await page
+			.locator('.table-region')
+			.evaluate((element) => element.scrollWidth <= element.clientWidth)
+	).toBe(true);
 	expect(listRequestCount).toBe(1);
 });
 

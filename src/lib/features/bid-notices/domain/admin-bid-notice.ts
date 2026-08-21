@@ -19,6 +19,25 @@ export type BidNoticeCollectionOperation =
 	| 'BASE_AMOUNT'
 	| 'PURCHASE_ITEM'
 	| 'BID_RESULT';
+export type AdminBidNoticeListRowKind = 'NOTICE' | 'CLASSIFICATION';
+export type BidNoticeBaseAmountScope = 'NOTICE' | 'CLASSIFICATION';
+export type AdminBidNoticeListRowContractIssue =
+	| 'INVALID_IDENTITY'
+	| 'INVALID_CLASSIFICATION_COUNT'
+	| 'INCONSISTENT_COUNT'
+	| 'INVALID_BASE_AMOUNT'
+	| 'DUPLICATE_KEY';
+
+export interface AdminBidNoticeListRow {
+	kind: AdminBidNoticeListRowKind;
+	bidClsfcNo: string | null;
+	knownClassificationCount: number;
+	observedAt: string | null;
+	baseAmount: number | null;
+	baseAmountAvailability: ValueAvailability;
+	key: string;
+	contractIssue: AdminBidNoticeListRowContractIssue | null;
+}
 
 export interface BidNoticeManagementSummary {
 	bidNoticeId?: string;
@@ -49,6 +68,14 @@ export interface AdminBidNoticeCompactDisplayState {
 }
 
 export interface AdminBidNoticeListManagementSummary extends BidNoticeManagementSummary {
+	scope: BidNoticeBaseAmountScope;
+	knownClassificationCount: number;
+	providedValueCount: number;
+	minBaseAmount: number | null;
+	maxBaseAmount: number | null;
+	singleBaseAmount: number | null;
+	lastCompleteSnapshotAt: string | null;
+	classificationCatalogAvailability: ValueAvailability;
 	displayState: AdminBidNoticeCompactDisplayState;
 }
 

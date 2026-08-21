@@ -19,7 +19,135 @@ const notRequestedCollectionState = {
 	sourceVersionAt: null
 } as const;
 
+function frozenContractItem(
+	id: number,
+	row: AdminBidNoticePageDto['items'][number]['row']
+): AdminBidNoticePageDto['items'][number] {
+	const providedAmount = row.baseAmountAvailability === 'PROVIDED' ? row.baseAmount : null;
+	const multipleClassifications = row.knownClassificationCount > 1;
+	return {
+		notice: {
+			id,
+			bidNtceNo: `R26BK${id}`,
+			bidNtceOrd: '00',
+			noticeName: '동결 계약 공고',
+			bidType: 'GOODS',
+			status: 'NORMAL',
+			progressState: 'OPEN',
+			noticePublishedAt: '2026-08-13T09:00:00+09:00',
+			bidQualificationRegistrationDeadlineAt: null,
+			contractMethod: 'GENERAL',
+			noticeAgencyName: '조달청',
+			demandAgencyName: '수요기관',
+			bidBeginAt: null,
+			bidCloseAt: '2026-08-20T10:00:00+09:00',
+			openAt: null,
+			budgetAmount: 10000000,
+			estimatedPrice: 9000000,
+			basePrice: null,
+			baseAmountPublicationStatus: 'UNCHECKED',
+			aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
+			lowerBoundRate: null,
+			lowerBoundRateStatus: 'NOT_PROVIDED',
+			participationRegionStatus: 'NO_ROWS',
+			participationRegionDisplayName: '지역 제한 없음',
+			participationRegions: [],
+			representativeIndustry: null,
+			industryCount: 0,
+			resultSummary: null
+		},
+		row,
+		management: {
+			scope: 'CLASSIFICATION',
+			knownClassificationCount: row.knownClassificationCount,
+			providedValueCount: multipleClassifications
+				? row.knownClassificationCount
+				: providedAmount == null
+					? 0
+					: 1,
+			minBaseAmount: multipleClassifications ? 8800000 : providedAmount,
+			maxBaseAmount: multipleClassifications ? 9000000 : providedAmount,
+			singleBaseAmount: multipleClassifications ? null : providedAmount,
+			lastCompleteSnapshotAt: '2026-08-13T09:00:00+09:00',
+			classificationCatalogAvailability:
+				row.knownClassificationCount === 0 ? 'SOURCE_NOT_PROVIDED' : 'PROVIDED',
+			licenseLimitStatus: 'NO_ROWS',
+			displayState: {
+				licenseLimit: notRequestedCollectionState,
+				participationRegion: notRequestedCollectionState,
+				baseAmount: notRequestedCollectionState,
+				aValue: notRequestedCollectionState,
+				purchaseItem: notRequestedCollectionState,
+				purchaseItemStatus: 'UNKNOWN',
+				bidResult: notRequestedCollectionState,
+				bidResultCompleteness: 'NOT_EVALUATED',
+				projectAmountAvailability: 'INCOMPLETE_INPUT',
+				pureConstructionCostAvailability: 'NOT_APPLICABLE'
+			},
+			dataQualityStatus: 'HEALTHY',
+			qualityIssueCount: 0,
+			qualityIssueCodes: [],
+			latestCollectionRunId: null,
+			lastCollectedAt: '2026-08-13T09:01:00+09:00',
+			lastEnrichedAt: null,
+			updatedAt: '2026-08-13T09:01:00+09:00',
+			revision: `${id}:1`,
+			exclusionStatus: 'INCLUDED',
+			availableActions: []
+		}
+	};
+}
+
 describe('admin bid notice mapper', () => {
+	it('maps the frozen 0, 1, and 2+ row payload without regrouping or renumbering', () => {
+		const rows = [
+			frozenContractItem(20, {
+				kind: 'NOTICE',
+				bidClsfcNo: null,
+				knownClassificationCount: 0,
+				observedAt: null,
+				baseAmount: null,
+				baseAmountAvailability: 'NOT_APPLICABLE'
+			}),
+			frozenContractItem(21, {
+				kind: 'CLASSIFICATION',
+				bidClsfcNo: '7',
+				knownClassificationCount: 1,
+				observedAt: '2026-08-13T09:00:00+09:00',
+				baseAmount: 8700000,
+				baseAmountAvailability: 'PROVIDED'
+			}),
+			...['1', '2', '10'].map((bidClsfcNo, index) =>
+				frozenContractItem(22, {
+					kind: 'CLASSIFICATION',
+					bidClsfcNo,
+					knownClassificationCount: 3,
+					observedAt: '2026-08-13T09:00:00+09:00',
+					baseAmount: 8800000 + index * 100000,
+					baseAmountAvailability: 'PROVIDED'
+				})
+			)
+		];
+		const mapped = mapAdminBidNoticePage({
+			items: rows,
+			page: 0,
+			size: 20,
+			totalElements: 5,
+			totalPages: 1,
+			hasNext: false
+		});
+
+		expect(mapped.items.map((item) => item.row.key)).toEqual([
+			'20:NOTICE',
+			'21:7',
+			'22:1',
+			'22:2',
+			'22:10'
+		]);
+		expect(mapped.items.map((item) => item.row.bidClsfcNo)).toEqual([null, '7', '1', '2', '10']);
+		expect(mapped).toMatchObject({ totalElements: 5, totalPages: 1, hasNext: false });
+	});
+
 	it('keeps notice facts and management facts in separate boundaries', () => {
 		const dto: AdminBidNoticePageDto = {
 			items: [
@@ -58,7 +186,23 @@ describe('admin bid notice mapper', () => {
 						industryCount: 2,
 						resultSummary: null
 					},
+					row: {
+						kind: 'CLASSIFICATION',
+						bidClsfcNo: '1',
+						knownClassificationCount: 1,
+						observedAt: '2026-08-13T09:00:00+09:00',
+						baseAmount: 8800000,
+						baseAmountAvailability: 'PROVIDED'
+					},
 					management: {
+						scope: 'CLASSIFICATION',
+						knownClassificationCount: 1,
+						providedValueCount: 1,
+						minBaseAmount: 8800000,
+						maxBaseAmount: 8800000,
+						singleBaseAmount: 8800000,
+						lastCompleteSnapshotAt: '2026-08-13T09:00:00+09:00',
+						classificationCatalogAvailability: 'PROVIDED',
 						licenseLimitStatus: 'HAS_ROWS',
 						displayState: {
 							licenseLimit: notRequestedCollectionState,
@@ -95,6 +239,16 @@ describe('admin bid notice mapper', () => {
 		const mapped = mapAdminBidNoticePage(dto).items[0];
 
 		expect(mapped.notice).toMatchObject({ id: '17', noticeName: '업무용 노트북 구매' });
+		expect(mapped.row).toEqual({
+			kind: 'CLASSIFICATION',
+			bidClsfcNo: '1',
+			knownClassificationCount: 1,
+			observedAt: '2026-08-13T09:00:00+09:00',
+			baseAmount: 8800000,
+			baseAmountAvailability: 'PROVIDED',
+			key: '17:1',
+			contractIssue: null
+		});
 		expect(mapped.representativeIndustry).toEqual({
 			code: '1426',
 			name: '정보통신공사업',
@@ -105,6 +259,197 @@ describe('admin bid notice mapper', () => {
 		expect(mapped.management.displayState.purchaseItemStatus).toBe('HAS_ROWS');
 		expect(mapped.management.displayState.projectAmountAvailability).toBe('INCOMPLETE_INPUT');
 		expect(mapped).not.toHaveProperty('admin');
+	});
+
+	it.each([
+		['empty', ''],
+		['leading zero', '0001'],
+		['non-ASCII digit', '１'],
+		['non-digit character', '1A'],
+		['51 characters', '1'.repeat(51)]
+	])('preserves a noncanonical %s classification identity while surfacing it', (_, identity) => {
+		const item = frozenContractItem(25, {
+			kind: 'CLASSIFICATION',
+			bidClsfcNo: identity,
+			knownClassificationCount: 1,
+			observedAt: '2026-08-13T09:00:00+09:00',
+			baseAmount: 8700000,
+			baseAmountAvailability: 'PROVIDED'
+		});
+
+		const mapped = mapAdminBidNoticePage({
+			items: [item],
+			page: 0,
+			size: 20,
+			totalElements: 1,
+			totalPages: 1,
+			hasNext: false
+		}).items[0].row;
+
+		expect(mapped).toMatchObject({
+			bidClsfcNo: identity,
+			key: `25:${identity}`,
+			contractIssue: 'INVALID_IDENTITY'
+		});
+	});
+
+	it('accepts the 50-character maximum canonical classification identity unchanged', () => {
+		const identity = '1'.repeat(50);
+		const item = frozenContractItem(26, {
+			kind: 'CLASSIFICATION',
+			bidClsfcNo: identity,
+			knownClassificationCount: 1,
+			observedAt: '2026-08-13T09:00:00+09:00',
+			baseAmount: 8700000,
+			baseAmountAvailability: 'PROVIDED'
+		});
+
+		const mapped = mapAdminBidNoticePage({
+			items: [item],
+			page: 0,
+			size: 20,
+			totalElements: 1,
+			totalPages: 1,
+			hasNext: false
+		}).items[0].row;
+
+		expect(mapped).toMatchObject({
+			bidClsfcNo: identity,
+			key: `26:${identity}`,
+			contractIssue: null
+		});
+	});
+
+	it('surfaces contradictory row contracts without discarding the list item', () => {
+		const dto: AdminBidNoticePageDto = {
+			items: [
+				{
+					notice: {
+						id: 18,
+						bidNtceNo: 'R26BK0018',
+						bidNtceOrd: '00',
+						noticeName: '계약 오류 공고',
+						bidType: 'GOODS',
+						status: 'NORMAL',
+						progressState: 'OPEN',
+						noticePublishedAt: null,
+						bidQualificationRegistrationDeadlineAt: null,
+						contractMethod: null,
+						noticeAgencyName: null,
+						demandAgencyName: null,
+						bidBeginAt: null,
+						bidCloseAt: null,
+						openAt: null,
+						budgetAmount: null,
+						estimatedPrice: null,
+						basePrice: null,
+						baseAmountPublicationStatus: 'UNCHECKED',
+						aValueAcquisitionStatus: 'WAITING_BASE_AMOUNT',
+						lowerBoundRate: null,
+						lowerBoundRateStatus: 'NOT_PROVIDED',
+						participationRegionStatus: 'UNKNOWN',
+						participationRegionDisplayName: null,
+						participationRegions: [],
+						representativeIndustry: null,
+						industryCount: 0,
+						resultSummary: null
+					},
+					row: {
+						kind: 'CLASSIFICATION',
+						bidClsfcNo: null,
+						knownClassificationCount: 1,
+						observedAt: null,
+						baseAmount: null,
+						baseAmountAvailability: 'PROVIDED'
+					},
+					management: {
+						scope: 'CLASSIFICATION',
+						knownClassificationCount: 1,
+						providedValueCount: 0,
+						minBaseAmount: null,
+						maxBaseAmount: null,
+						singleBaseAmount: null,
+						lastCompleteSnapshotAt: null,
+						classificationCatalogAvailability: 'NOT_EVALUATED',
+						licenseLimitStatus: 'UNKNOWN',
+						displayState: {
+							licenseLimit: notRequestedCollectionState,
+							participationRegion: notRequestedCollectionState,
+							baseAmount: notRequestedCollectionState,
+							aValue: notRequestedCollectionState,
+							purchaseItem: notRequestedCollectionState,
+							purchaseItemStatus: 'UNKNOWN',
+							bidResult: notRequestedCollectionState,
+							bidResultCompleteness: 'NOT_EVALUATED',
+							projectAmountAvailability: 'NOT_EVALUATED',
+							pureConstructionCostAvailability: 'NOT_APPLICABLE'
+						},
+						dataQualityStatus: 'INCOMPLETE',
+						qualityIssueCount: 0,
+						qualityIssueCodes: [],
+						latestCollectionRunId: null,
+						lastCollectedAt: null,
+						lastEnrichedAt: null,
+						updatedAt: '2026-08-13T09:00:00+09:00',
+						revision: '18:1',
+						exclusionStatus: 'INCLUDED',
+						availableActions: []
+					}
+				}
+			],
+			page: 0,
+			size: 20,
+			totalElements: 1,
+			totalPages: 1,
+			hasNext: false
+		};
+
+		expect(mapAdminBidNoticePage(dto).items[0].row.contractIssue).toBe('INVALID_IDENTITY');
+	});
+
+	it('rejects a NOTICE row that claims known classifications', () => {
+		const item = frozenContractItem(23, {
+			kind: 'NOTICE',
+			bidClsfcNo: null,
+			knownClassificationCount: 2,
+			observedAt: null,
+			baseAmount: null,
+			baseAmountAvailability: 'NOT_EVALUATED'
+		});
+
+		const mapped = mapAdminBidNoticePage({
+			items: [item],
+			page: 0,
+			size: 20,
+			totalElements: 1,
+			totalPages: 1,
+			hasNext: false
+		});
+
+		expect(mapped.items[0].row.contractIssue).toBe('INVALID_CLASSIFICATION_COUNT');
+	});
+
+	it('assigns a unique rendering key while surfacing a duplicate composite identity', () => {
+		const duplicate = frozenContractItem(24, {
+			kind: 'CLASSIFICATION',
+			bidClsfcNo: '7',
+			knownClassificationCount: 1,
+			observedAt: '2026-08-13T09:00:00+09:00',
+			baseAmount: 8700000,
+			baseAmountAvailability: 'PROVIDED'
+		});
+
+		const mapped = mapAdminBidNoticePage({
+			items: [duplicate, duplicate],
+			page: 0,
+			size: 20,
+			totalElements: 2,
+			totalPages: 1,
+			hasNext: false
+		});
+
+		expect(mapped.items.map((item) => item.row.key)).toEqual(['24:7', '24:7:DUPLICATE:2']);
+		expect(mapped.items.map((item) => item.row.contractIssue)).toEqual([null, 'DUPLICATE_KEY']);
 	});
 
 	it('preserves nullable management facts while normalizing identifiers', () => {

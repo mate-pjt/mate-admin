@@ -54,7 +54,10 @@ export type RegionMappingStatus =
 	'MATCHED_EXACT' | 'MATCHED_BY_NORMALIZATION' | 'MATCHED_BY_ALIAS' | 'NEEDS_REVIEW' | 'UNMATCHED';
 export type BidNoticeDataQualityStatus =
 	'HEALTHY' | 'ACTION_REQUIRED' | 'INCOMPLETE' | 'COLLECTION_FAILED';
-import type { AdminBidNoticeListManagementSummary } from './admin-bid-notice';
+import type {
+	AdminBidNoticeListManagementSummary,
+	AdminBidNoticeListRow
+} from './admin-bid-notice';
 
 export interface ParticipationRegion {
 	name: string;
@@ -88,6 +91,7 @@ export interface BidNoticeSummary {
 
 export interface AdminBidNoticeSummary {
 	notice: BidNoticeSummary;
+	row: AdminBidNoticeListRow;
 	representativeIndustry: { code: string | null; name: string; mappedToMaster: boolean } | null;
 	industryCount: number;
 	management: AdminBidNoticeListManagementSummary;

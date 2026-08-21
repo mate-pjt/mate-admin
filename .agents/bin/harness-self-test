@@ -30,8 +30,13 @@ expect_file_contains "$AGREEMENTS" "핵심 비즈니스·도메인 규칙"
 expect_file_contains "$AGREEMENTS" "핵심 운영 계약으로 대체"
 expect_file_contains "$AGREEMENTS" "실제 동작 흐름"
 expect_file_contains "$AGREEMENTS" "중요한 실패·재시도 경로만 한 갈래"
-expect_file_contains "$AGREEMENTS" "변경 규모에 따라 실행 흐름 순서대로 1~5개의"
+expect_file_contains "$AGREEMENTS" "변경 규모에 따라 실행 흐름 순서대로 1개에서 5개의"
 expect_file_contains "$AGREEMENTS" "어떤 질문에 답하는지 설명"
+expect_file_contains "$AGREEMENTS" "실제 사용자 입력·URL·Backend 응답"
+expect_file_contains "$AGREEMENTS" "핵심 조건·분기·계약 검증·표시 변환·상태 전이"
+expect_file_contains "$AGREEMENTS" "파일 역할이나 \"어떤 질문에 답하는지\"만 적고 끝내지 않는다"
+expect_file_contains "$AGREEMENTS" "실제 사용자·도메인 뜻을 먼저 풀어 쓰고"
+expect_file_contains "$AGREEMENTS" "실제 사용자 입력·Backend 사실, 핵심 판단, 만들어지는 화면 결과"
 expect_file_contains "$AGREEMENTS" "검증 결과와 남은 위험"
 expect_file_contains "$AGREEMENTS" "5분 안에 읽을 수 있는 한 화면"
 expect_file_contains "$AGREEMENTS" "하네스-only 변경이면 dependency 설치 없이 harness self-test만 실행"
@@ -45,14 +50,14 @@ expect_file_contains "$SELF_AUDIT" "Admin Implementation Self-Audit"
 expect_file_contains "$SELF_AUDIT" "Do not prescribe test files, scenarios, or a test matrix"
 
 expect_file_contains "$PRODUCT_CI" "paths:"
-expect_file_contains "$PRODUCT_CI" '"src/**"'
-expect_file_contains "$PRODUCT_CI" '"static/**"'
-expect_file_contains "$PRODUCT_CI" '"tests/**"'
-expect_file_contains "$PRODUCT_CI" '"pnpm-lock.yaml"'
+expect_file_contains "$PRODUCT_CI" "src/**"
+expect_file_contains "$PRODUCT_CI" "static/**"
+expect_file_contains "$PRODUCT_CI" "tests/**"
+expect_file_contains "$PRODUCT_CI" "pnpm-lock.yaml"
 
-expect_file_contains "$HARNESS_CI" '".agents/**"'
-expect_file_contains "$HARNESS_CI" '"AGENTS.md"'
-expect_file_contains "$HARNESS_CI" '".github/workflows/**"'
+expect_file_contains "$HARNESS_CI" ".agents/**"
+expect_file_contains "$HARNESS_CI" "AGENTS.md"
+expect_file_contains "$HARNESS_CI" ".github/workflows/**"
 expect_file_contains "$HARNESS_CI" "bash .agents/bin/harness-self-test"
 expect_file_not_contains "$HARNESS_CI" "pnpm install"
 expect_file_not_contains "$HARNESS_CI" "pnpm check"
