@@ -21,6 +21,8 @@ import type {
 	ValueAvailability
 } from './bid-notice';
 import type {
+	AdminBidNoticeListManagementSummary,
+	AdminBidNoticeListRow,
 	BidNoticeAdminAction,
 	BidNoticeAuditResult,
 	BidNoticeCollectionOperation,
@@ -240,7 +242,9 @@ export function bidNoticeDateTypeLabel(value: BidNoticeDateType): string {
 }
 
 export function amountTypeLabel(value: AmountType): string {
-	return { BUDGET: '배정예산', ESTIMATED_PRICE: '추정가격', BASE_PRICE: '기초금액' }[value];
+	return { BUDGET: '예산금액/배정예산', ESTIMATED_PRICE: '추정가격', BASE_PRICE: '기초금액' }[
+		value
+	];
 }
 
 export function amountPresenceLabel(value: AmountPresence): string {
@@ -417,6 +421,86 @@ export function bidNoticeStatusLabel(value: BidNoticeStatus): string {
 		CANCELLED: '취소',
 		REBID: '재입찰'
 	}[value];
+}
+
+/** 변경·취소 공고가 운영 판단에 미치는 의미만 설명하고 실제 변경 사유는 추론하지 않는다. */
+export function bidNoticeStatusDescription(value: BidNoticeStatus): string | null {
+	return {
+		NORMAL: null,
+		MODIFIED: '변경된 일정과 입찰 조건을 상세에서 다시 확인해야 하는 공고입니다.',
+		CANCELLED: '발주기관이 취소했으며 입찰 진행 대상이 아닐 수 있는 공고입니다.',
+		REBID: null
+	}[value];
+}
+
+export interface AdminBidNoticeBaseAmountPresentation {
+	value: string;
+	context: string | null;
+	tone: StatusTone;
+}
+
+/** 수집 freshness를 먼저 적용한 뒤 catalog와 행 availability로 기초금액 표시를 결정한다. */
+export function adminBidNoticeBaseAmountPresentation(
+	row: AdminBidNoticeListRow,
+	management: AdminBidNoticeListManagementSummary
+): AdminBidNoticeBaseAmountPresentation {
+	if (row.contractIssue) {
+		return { value: '기초금액 확인 필요', context: '목록 응답 계약 오류', tone: 'danger' };
+	}
+
+	const collection = management.displayState.baseAmount;
+	if (collection.freshness === 'NO_SUCCESS') {
+		const value = {
+			NOT_REQUESTED: '기초금액 확인 전',
+			PENDING: '기초금액 수집 대기',
+			PROCESSING: '기초금액 수집 중',
+			PARTIALLY_FAILED: '기초금액 일부 수집 실패',
+			FAILED: '기초금액 수집 실패',
+			SUCCEEDED: '기초금액 확인 필요'
+		}[collection.status];
+		return {
+			value,
+			context: null,
+			tone:
+				collection.status === 'SUCCEEDED'
+					? 'danger'
+					: sectionCollectionStatusTone(collection.status)
+		};
+	}
+
+	if (management.scope === 'CLASSIFICATION' && management.knownClassificationCount === 0) {
+		const catalogAvailability = management.classificationCatalogAvailability;
+		const value =
+			catalogAvailability === 'SOURCE_NOT_PROVIDED'
+				? '분류 확인 완료 · 기초금액 없음'
+				: `기초금액 ${valueAvailabilityLabel(catalogAvailability)}`;
+		return {
+			value,
+			context: collection.freshness === 'STALE' ? sectionCollectionStateLabel(collection) : null,
+			tone:
+				collection.freshness === 'STALE' ? 'warning' : valueAvailabilityTone(catalogAvailability)
+		};
+	}
+
+	let value: string;
+	let tone: StatusTone;
+	if (row.baseAmountAvailability === 'PROVIDED' && row.baseAmount != null) {
+		value = `${formatAmount(row.baseAmount)}원`;
+		tone = 'success';
+	} else {
+		value = `기초금액 ${valueAvailabilityLabel(row.baseAmountAvailability)}`;
+		tone = valueAvailabilityTone(row.baseAmountAvailability);
+	}
+
+	return {
+		value,
+		context: collection.freshness === 'STALE' ? sectionCollectionStateLabel(collection) : null,
+		tone: collection.freshness === 'STALE' ? 'warning' : tone
+	};
+}
+
+function formatAmount(value: number): string {
+	return value.toLocaleString('ko-KR');
 }
 
 export function enrichmentStatusLabel(value: EnrichmentStatus): string {

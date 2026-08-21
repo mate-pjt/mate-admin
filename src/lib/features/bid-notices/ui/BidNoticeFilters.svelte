@@ -362,6 +362,9 @@
 								<option {value} selected={query.amountType === value}>{label}</option>
 							{/each}
 						</select>
+						<small class="field-hint"
+							>기초금액, 추정가격, 예산금액/배정예산은 서로 다른 Backend 금액 기준입니다.</small
+						>
 					</label>
 					<label>
 						<span>최소 금액</span>
@@ -677,6 +680,14 @@
 	}
 	input:not([type='checkbox'])::placeholder {
 		color: var(--grayscale-500);
+	}
+	.field-hint {
+		display: block;
+		margin-top: 5px;
+		color: var(--muted);
+		font-size: var(--font-size-caption);
+		font-weight: var(--font-weight-regular);
+		line-height: var(--line-height-140);
 	}
 	details {
 		border-top: 1px solid var(--border);

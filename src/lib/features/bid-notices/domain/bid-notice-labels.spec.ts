@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	aValueStatusLabel,
+	adminBidNoticeBaseAmountPresentation,
+	amountTypeLabel,
 	agreementDeadlineLabel,
 	availableValueLabel,
 	baseAmountValueLabel,
@@ -28,6 +30,19 @@ import {
 	sourceValueLabel,
 	valueAvailabilityLabel
 } from './bid-notice-labels';
+import type {
+	AdminBidNoticeListManagementSummary,
+	AdminBidNoticeListRow
+} from './admin-bid-notice';
+
+const currentCollectionState = {
+	status: 'SUCCEEDED',
+	reasonCode: 'COLLECTION_COMPLETED',
+	freshness: 'CURRENT',
+	lastAttemptedAt: '2026-08-16T10:00:00+09:00',
+	lastSuccessfulAt: '2026-08-16T10:00:00+09:00',
+	sourceVersionAt: null
+} as const;
 
 describe('bid notice operational labels', () => {
 	it('distinguishes an unchecked base price from a confirmed missing value', () => {
@@ -133,8 +148,122 @@ describe('bid notice operational labels', () => {
 
 	it('labels Backend sort contracts using the selected amount type', () => {
 		expect(bidNoticeSortLabel('UPDATED_DESC', 'ESTIMATED_PRICE')).toBe('최근 수정 순');
-		expect(bidNoticeSortLabel('AMOUNT_DESC', 'BUDGET')).toBe('배정예산 높은 순');
+		expect(bidNoticeSortLabel('AMOUNT_DESC', 'BUDGET')).toBe('예산금액/배정예산 높은 순');
 		expect(bidNoticeSortLabel('AMOUNT_DESC', 'BASE_PRICE')).toBe('기초금액 높은 순');
+		expect(amountTypeLabel('BUDGET')).toBe('예산금액/배정예산');
+	});
+
+	it('prioritizes collection freshness before row availability for list base amounts', () => {
+		const management = {
+			scope: 'CLASSIFICATION',
+			knownClassificationCount: 2,
+			providedValueCount: 1,
+			minBaseAmount: 8800000,
+			maxBaseAmount: 8800000,
+			singleBaseAmount: 8800000,
+			lastCompleteSnapshotAt: null,
+			classificationCatalogAvailability: 'PROVIDED',
+			licenseLimitStatus: 'HAS_ROWS',
+			displayState: {
+				licenseLimit: currentCollectionState,
+				participationRegion: currentCollectionState,
+				baseAmount: { ...currentCollectionState, status: 'PROCESSING', freshness: 'NO_SUCCESS' },
+				aValue: currentCollectionState,
+				purchaseItem: currentCollectionState,
+				purchaseItemStatus: 'HAS_ROWS',
+				bidResult: currentCollectionState,
+				bidResultCompleteness: 'RESULTS_AVAILABLE',
+				projectAmountAvailability: 'NOT_APPLICABLE',
+				pureConstructionCostAvailability: 'NOT_APPLICABLE'
+			},
+			dataQualityStatus: 'HEALTHY',
+			qualityIssueCount: 0,
+			qualityIssueCodes: [],
+			latestCollectionRunId: null,
+			lastCollectedAt: null,
+			lastEnrichedAt: null,
+			updatedAt: '2026-08-16T10:00:00+09:00',
+			revision: '1:1',
+			exclusionStatus: 'INCLUDED',
+			availableActions: []
+		} satisfies AdminBidNoticeListManagementSummary;
+		const row = {
+			kind: 'CLASSIFICATION',
+			bidClsfcNo: '2',
+			knownClassificationCount: 2,
+			observedAt: null,
+			baseAmount: 8800000,
+			baseAmountAvailability: 'PROVIDED',
+			key: '1:2',
+			contractIssue: null
+		} satisfies AdminBidNoticeListRow;
+
+		expect(adminBidNoticeBaseAmountPresentation(row, management).value).toBe('기초금액 수집 중');
+		expect(
+			adminBidNoticeBaseAmountPresentation(row, {
+				...management,
+				displayState: {
+					...management.displayState,
+					baseAmount: { ...currentCollectionState, status: 'FAILED', freshness: 'STALE' }
+				}
+			})
+		).toMatchObject({ value: '8,800,000원', context: '수집 실패 · 이전 데이터' });
+	});
+
+	it('distinguishes a confirmed zero-classification catalog from an unevaluated catalog', () => {
+		const management = {
+			scope: 'CLASSIFICATION',
+			knownClassificationCount: 0,
+			providedValueCount: 0,
+			minBaseAmount: null,
+			maxBaseAmount: null,
+			singleBaseAmount: null,
+			lastCompleteSnapshotAt: '2026-08-16T10:00:00+09:00',
+			classificationCatalogAvailability: 'SOURCE_NOT_PROVIDED',
+			licenseLimitStatus: 'NO_ROWS',
+			displayState: {
+				licenseLimit: currentCollectionState,
+				participationRegion: currentCollectionState,
+				baseAmount: currentCollectionState,
+				aValue: currentCollectionState,
+				purchaseItem: currentCollectionState,
+				purchaseItemStatus: 'NO_ROWS',
+				bidResult: currentCollectionState,
+				bidResultCompleteness: 'NOT_EVALUATED',
+				projectAmountAvailability: 'NOT_APPLICABLE',
+				pureConstructionCostAvailability: 'NOT_APPLICABLE'
+			},
+			dataQualityStatus: 'HEALTHY',
+			qualityIssueCount: 0,
+			qualityIssueCodes: [],
+			latestCollectionRunId: null,
+			lastCollectedAt: null,
+			lastEnrichedAt: null,
+			updatedAt: '2026-08-16T10:00:00+09:00',
+			revision: '2:1',
+			exclusionStatus: 'INCLUDED',
+			availableActions: []
+		} satisfies AdminBidNoticeListManagementSummary;
+		const row = {
+			kind: 'NOTICE',
+			bidClsfcNo: null,
+			knownClassificationCount: 0,
+			observedAt: null,
+			baseAmount: null,
+			baseAmountAvailability: 'NOT_APPLICABLE',
+			key: '2:NOTICE',
+			contractIssue: null
+		} satisfies AdminBidNoticeListRow;
+
+		expect(adminBidNoticeBaseAmountPresentation(row, management).value).toBe(
+			'분류 확인 완료 · 기초금액 없음'
+		);
+		expect(
+			adminBidNoticeBaseAmountPresentation(row, {
+				...management,
+				classificationCatalogAvailability: 'NOT_EVALUATED'
+			}).value
+		).toBe('기초금액 판정 전');
 	});
 
 	it('uses corrected Backend semantics for eligibility filters', () => {
