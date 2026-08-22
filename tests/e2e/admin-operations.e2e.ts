@@ -770,6 +770,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 	let baseRequestCount = 0;
 	let resultRequestCount = 0;
 	let participantRequestCount = 0;
+	const participantResultIds: string[] = [];
 	let delayPurchaseRetry = false;
 	const purchaseRetryGate: { release: (() => void) | null } = { release: null };
 	const purchaseQueries: Array<string | null> = [];
@@ -970,6 +971,19 @@ test('confirms a purchase item recollection before submitting the command', asyn
 								bidClsfcNo: '2',
 								completeness: 'NOT_PUBLISHED',
 								sectionCollectionState: completedCollectionState
+							},
+							{
+								bidClsfcNo: '3',
+								completeness: 'NOT_EVALUATED',
+								sectionCollectionState: {
+									...failedCollectionState,
+									reasonCode: 'WAITING_FOR_RETRY'
+								}
+							},
+							{
+								bidClsfcNo: '10',
+								completeness: 'NOT_EVALUATED',
+								sectionCollectionState: failedStaleCollectionState
 							}
 						].filter(
 							(state) => selectedBidClsfcNo === null || state.bidClsfcNo === selectedBidClsfcNo
@@ -980,21 +994,6 @@ test('confirms a purchase item recollection before submitting the command', asyn
 							recheck: null
 						},
 						results: [
-							{
-								bidResultId: 450,
-								bidClsfcNo: '1',
-								rbidNo: '0',
-								resultStatus: 'UNSUCCESSFUL',
-								plannedOpenAt: '2026-08-14T06:00:00+09:00',
-								actualOpenAt: '2026-08-14T06:03:00+09:00',
-								participantCount: 2,
-								openingResultMessage: '유찰',
-								openingFirstPlace: null,
-								winner: null,
-								failing: { reason: '예정가격 초과' },
-								rebid: null,
-								recheck: null
-							},
 							{
 								bidResultId: 451,
 								bidClsfcNo: '1',
@@ -1018,6 +1017,21 @@ test('confirms a purchase item recollection before submitting the command', asyn
 								failing: null,
 								rebid: null,
 								recheck: null
+							},
+							{
+								bidResultId: 450,
+								bidClsfcNo: '1',
+								rbidNo: '0',
+								resultStatus: 'UNSUCCESSFUL',
+								plannedOpenAt: '2026-08-14T06:00:00+09:00',
+								actualOpenAt: '2026-08-14T06:03:00+09:00',
+								participantCount: 2,
+								openingResultMessage: '유찰',
+								openingFirstPlace: null,
+								winner: null,
+								failing: { reason: '예정가격 초과' },
+								rebid: null,
+								recheck: null
 							}
 						].filter(
 							(result) => selectedBidClsfcNo === null || result.bidClsfcNo === selectedBidClsfcNo
@@ -1032,11 +1046,14 @@ test('confirms a purchase item recollection before submitting the command', asyn
 		);
 		if (participantMatch) {
 			participantRequestCount += 1;
+			const participantResultId = participantMatch[1];
+			if (!participantResultId) throw new Error('참가업체 요청의 개찰결과 ID가 없습니다.');
+			participantResultIds.push(participantResultId);
 			if (participantFailure) {
 				await route.fulfill({ status: 500, json: { isSuccess: false, message: 'unavailable' } });
 				return;
 			}
-			const bidResultId = Number(participantMatch[1]);
+			const bidResultId = Number(participantResultId);
 			await route.fulfill({
 				json: {
 					isSuccess: true,
@@ -1142,8 +1159,13 @@ test('confirms a purchase item recollection before submitting the command', asyn
 						classificationContext: {
 							scope: 'CLASSIFICATION',
 							selectedBidClsfcNo: url.searchParams.get('bidClsfcNo'),
-							knownClassificationCount: 2,
-							classifications: [{ bidClsfcNo: '1' }, { bidClsfcNo: '2' }]
+							knownClassificationCount: 4,
+							classifications: [
+								{ bidClsfcNo: '10' },
+								{ bidClsfcNo: '3' },
+								{ bidClsfcNo: '2' },
+								{ bidClsfcNo: '1' }
+							]
 						},
 						originalNotice: { available: false, noticeUrl: null }
 					}
@@ -1156,6 +1178,11 @@ test('confirms a purchase item recollection before submitting the command', asyn
 	});
 
 	await page.goto('/bid-notices/45');
+	await expect(page).not.toHaveURL(/bidClsfcNo=/);
+	await expect(page.getByRole('navigation', { name: '공고 분류 이동' })).toHaveCount(0);
+	await page.reload();
+	await expect(page).not.toHaveURL(/bidClsfcNo=/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('업무용 노트북 구매');
 	const goodsProcedureSection = page.getByRole('region', { name: '입찰 절차' });
 	await expect(goodsProcedureSection).toContainText('국내입찰');
 	await expect(
@@ -1258,6 +1285,18 @@ test('confirms a purchase item recollection before submitting the command', asyn
 	await expect(resultSection).toContainText('1분류');
 	await expect(resultSection).toContainText('8,500,000원');
 	await expect(resultSection).toContainText('2분류');
+	await expect(resultSection).toContainText('3분류');
+	await expect(resultSection).toContainText('10분류');
+	const resultClassificationRows = resultSection.locator('[data-result-classification]');
+	await expect(resultClassificationRows).toHaveCount(4);
+	await expect(resultClassificationRows.nth(0)).toContainText('1분류');
+	await expect(resultClassificationRows.nth(0)).toContainText('결과 제공됨 · 수집 완료');
+	await expect(resultClassificationRows.nth(1)).toContainText('2분류');
+	await expect(resultClassificationRows.nth(1)).toContainText('결과 미공개');
+	await expect(resultClassificationRows.nth(2)).toContainText('3분류');
+	await expect(resultClassificationRows.nth(2)).toContainText('결과 판정 전 · 수집 실패');
+	await expect(resultClassificationRows.nth(3)).toContainText('10분류');
+	await expect(resultClassificationRows.nth(3)).toContainText('이전 데이터');
 	const firstClassification = resultSection.getByRole('link').filter({ hasText: '1분류' });
 	await firstClassification.click();
 	await expect(page).toHaveURL(/tab=bid-results.*bidClsfcNo=1.*bidResultId=451/);
@@ -1285,6 +1324,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 	participantFailure = false;
 	await resultModal.getByRole('button', { name: '다시 시도', exact: true }).click();
 	await expect(resultModal).toContainText('이 회차에 표시할 투찰 내역이 없습니다.');
+	expect(participantResultIds.at(-1)).toBe('450');
 	expect(resultRequestCount).toBe(resultRequestsBeforeParticipantRetry);
 	const detailLink = resultModal.getByRole('link', { name: '해당 분류 상세로 이동' });
 	await expect(detailLink).toHaveAttribute('href', /bidClsfcNo=1/);
@@ -1318,6 +1358,13 @@ test('confirms a purchase item recollection before submitting the command', asyn
 	await expect(statusModal).not.toContainText('투찰 내역');
 	await statusModal.getByRole('link', { name: '닫기' }).click();
 	await expect(statusModal).toHaveCount(0);
+	await resultSection.getByRole('link').filter({ hasText: '3분류' }).click();
+	await expect(page).toHaveURL(/tab=bid-results.*bidClsfcNo=3.*resultModal=open/);
+	const failedStatusModal = page.getByRole('dialog', { name: '3분류 개찰·낙찰' });
+	await expect(failedStatusModal).toContainText('결과 판정 전 · 수집 실패');
+	await expect(failedStatusModal).toContainText('재시도 대기');
+	await failedStatusModal.getByRole('link', { name: '닫기' }).click();
+	await expect(failedStatusModal).toHaveCount(0);
 
 	resultFailure = true;
 	await page.getByRole('link', { name: '공고 정보' }).click();

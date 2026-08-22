@@ -154,5 +154,48 @@ describe('bid notice detail mapper', () => {
 			knownClassificationCount: 0,
 			classifications: []
 		});
+		expect(
+			mapBidNoticeDetail({
+				...dto,
+				classificationContext: {
+					scope: 'CLASSIFICATION',
+					selectedBidClsfcNo: null,
+					knownClassificationCount: 3,
+					classifications: [{ bidClsfcNo: '10' }, { bidClsfcNo: '2' }, { bidClsfcNo: '1' }]
+				}
+			}).classificationContext.classifications
+		).toEqual([{ bidClsfcNo: '1' }, { bidClsfcNo: '2' }, { bidClsfcNo: '10' }]);
+
+		for (const identity of ['', '0001', '１', '1A', '1'.repeat(51)]) {
+			expect(() =>
+				mapBidNoticeDetail({
+					...dto,
+					classificationContext: {
+						scope: 'CLASSIFICATION',
+						selectedBidClsfcNo: null,
+						knownClassificationCount: 1,
+						classifications: [{ bidClsfcNo: identity }]
+					}
+				})
+			).toThrow('공고 분류 identity 응답이 MAT-132 계약과 일치하지 않습니다.');
+		}
+
+		expect(
+			mapBidNoticeDetail({
+				...dto,
+				header: { ...dto.header, bidType: 'CONSTRUCTION' },
+				classificationContext: {
+					scope: 'NOTICE',
+					selectedBidClsfcNo: null,
+					knownClassificationCount: 0,
+					classifications: []
+				}
+			}).classificationContext
+		).toEqual({
+			scope: 'NOTICE',
+			selectedBidClsfcNo: null,
+			knownClassificationCount: 0,
+			classifications: []
+		});
 	});
 });
