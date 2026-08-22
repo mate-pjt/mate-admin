@@ -10,7 +10,6 @@
 		buildBidResultClassificationSummaries,
 		assertBidResultClassificationContract,
 		latestBidResult,
-		newestBidResultsFirst,
 		parseBidResultModalQuery
 	} from '../domain/bid-notice-classification';
 	import { assertParticipantResultIdentity } from '../domain/bid-notice-classification-contract';
@@ -92,12 +91,10 @@
 	const classificationSummaries = $derived(
 		section ? buildBidResultClassificationSummaries(notice.classificationContext, section) : []
 	);
-	const noticeResults = $derived(section ? newestBidResultsFirst(section.results) : []);
+	const noticeResults = $derived(section?.results ?? []);
 	const modalResults = $derived(
 		section && modalBidClsfcNo
-			? newestBidResultsFirst(
-					section.results.filter((result) => result.bidClsfcNo === modalBidClsfcNo)
-				)
+			? section.results.filter((result) => result.bidClsfcNo === modalBidClsfcNo)
 			: []
 	);
 	const modalResult = $derived(
@@ -110,9 +107,7 @@
 	);
 	const inlineResults = $derived(
 		section && selectedBidClsfcNo
-			? newestBidResultsFirst(
-					section.results.filter((result) => result.bidClsfcNo === selectedBidClsfcNo)
-				)
+			? section.results.filter((result) => result.bidClsfcNo === selectedBidClsfcNo)
 			: []
 	);
 	const inlineState = $derived(

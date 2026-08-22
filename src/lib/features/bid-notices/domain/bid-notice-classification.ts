@@ -73,20 +73,9 @@ export function groupPurchaseItemsByClassification(
 	}));
 }
 
-/**
- * 회차 번호는 문자열 길이와 자릿수로 비교해 큰 실제 숫자를 최신으로 선택한다.
- * 숫자가 아닌 계약 위반 값은 정상 숫자보다 우선하지 않으며 API 배열 순서도 최신 근거로 쓰지 않는다.
- */
+/** Backend 정렬 계약을 검증한 결과 배열의 첫 회차만 대표 최신으로 사용한다. */
 export function latestBidResult(results: BidNoticeResult[]): BidNoticeResult | null {
-	return results.reduce<BidNoticeResult | null>((latest, candidate) => {
-		if (!latest) return candidate;
-		return compareDecimalIdentity(candidate.rbidNo, latest.rbidNo) > 0 ? candidate : latest;
-	}, null);
-}
-
-/** Backend 순서에 기대지 않고 실제 숫자 회차가 큰 결과부터 표시한다. */
-export function newestBidResultsFirst(results: BidNoticeResult[]): BidNoticeResult[] {
-	return [...results].sort((left, right) => compareDecimalIdentity(right.rbidNo, left.rbidNo));
+	return results[0] ?? null;
 }
 
 /**
@@ -115,7 +104,23 @@ export function assertBidResultClassificationContract(
 	section: BidNoticeResultSection,
 	selectedBidClsfcNo: string | null
 ): void {
-	if (context.scope === 'NOTICE') return;
+	const resultsAreOrdered = section.results.every((result, index, results) => {
+		if (!/^\d+$/.test(result.bidClsfcNo) || !/^\d+$/.test(result.rbidNo)) return false;
+		if (index === 0) return true;
+		const previous = results[index - 1];
+		if (!previous) return false;
+		const classificationOrder = compareDecimalIdentity(previous.bidClsfcNo, result.bidClsfcNo);
+		return (
+			classificationOrder < 0 ||
+			(classificationOrder === 0 && compareDecimalIdentity(previous.rbidNo, result.rbidNo) >= 0)
+		);
+	});
+	if (context.scope === 'NOTICE') {
+		if (section.classificationStates.length !== 0 || !resultsAreOrdered) {
+			throw new Error('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+		}
+		return;
+	}
 	const expectedIdentities = selectedBidClsfcNo
 		? [selectedBidClsfcNo]
 		: context.classifications.map(({ bidClsfcNo }) => bidClsfcNo);
@@ -131,7 +136,7 @@ export function assertBidResultClassificationContract(
 		const hasResults = section.results.some((result) => result.bidClsfcNo === state.bidClsfcNo);
 		return (state.completeness === 'RESULTS_AVAILABLE') === hasResults;
 	});
-	if (!stateIdentitiesMatch || !resultsMatch || !completenessMatches) {
+	if (!stateIdentitiesMatch || !resultsMatch || !completenessMatches || !resultsAreOrdered) {
 		throw new Error('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
 	}
 }
@@ -145,5 +150,5 @@ function compareDecimalIdentity(left: string, right: string): number {
 	if (leftCanonical.length !== rightCanonical.length) {
 		return leftCanonical.length - rightCanonical.length;
 	}
-	return leftCanonical.localeCompare(rightCanonical);
+	return leftCanonical < rightCanonical ? -1 : leftCanonical > rightCanonical ? 1 : 0;
 }

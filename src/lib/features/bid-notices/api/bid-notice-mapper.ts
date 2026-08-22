@@ -154,10 +154,11 @@ function mapClassificationContext(
 	dto: BidNoticeDetailDto
 ): BidNoticeDetail['classificationContext'] {
 	const context = dto.classificationContext;
-	const identities = context.classifications.map(({ bidClsfcNo }) => bidClsfcNo);
-	const canonical = identities.every(
-		(identity) => identity.length > 0 && identity === identity.trim()
+	const classifications = [...context.classifications].sort((left, right) =>
+		compareCanonicalClassificationIdentity(left.bidClsfcNo, right.bidClsfcNo)
 	);
+	const identities = classifications.map(({ bidClsfcNo }) => bidClsfcNo);
+	const canonical = identities.every((identity) => /^[1-9][0-9]{0,49}$/.test(identity));
 	const unique = new Set(identities).size === identities.length;
 	const selectedIsKnown =
 		context.selectedBidClsfcNo === null || identities.includes(context.selectedBidClsfcNo);
@@ -185,5 +186,11 @@ function mapClassificationContext(
 	) {
 		throw new Error('공고 분류 identity 응답이 MAT-132 계약과 일치하지 않습니다.');
 	}
-	return context;
+	return { ...context, classifications };
+}
+
+/** canonical identity 원문을 숫자로 바꾸지 않고 자릿수와 사전순으로 비교한다. */
+function compareCanonicalClassificationIdentity(left: string, right: string): number {
+	if (left.length !== right.length) return left.length - right.length;
+	return left < right ? -1 : left > right ? 1 : 0;
 }

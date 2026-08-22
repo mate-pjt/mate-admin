@@ -6,7 +6,6 @@ import {
 	buildBidResultClassificationSummaries,
 	assertBidResultClassificationContract,
 	latestBidResult,
-	newestBidResultsFirst,
 	parseBidResultModalQuery
 } from './bid-notice-classification';
 
@@ -67,11 +66,11 @@ describe('bid notice classification policy', () => {
 		});
 	});
 
-	it('selects and orders the latest round by numeric value instead of string order', () => {
-		const results = [result('2', '1', '2'), result('10', '1', '10'), result('1', '1', '1')];
+	it('uses the first backend-ordered round as the representative without client reordering', () => {
+		const results = [result('10', '1', '10'), result('2', '1', '2'), result('1', '1', '1')];
 
 		expect(latestBidResult(results)?.id).toBe('10');
-		expect(newestBidResultsFirst(results).map(({ id }) => id)).toEqual(['10', '2', '1']);
+		expect(latestBidResult([result('2', '1', '2'), result('10', '1', '10')])?.id).toBe('2');
 	});
 
 	it('keeps classifications without a result by joining from the detail catalog', () => {
@@ -120,7 +119,121 @@ describe('bid notice classification policy', () => {
 			)
 		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
 		expect(() =>
+			assertBidResultClassificationContract(
+				context,
+				{ ...section, classificationStates: [section.classificationStates[0]] },
+				null
+			)
+		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+		expect(() =>
+			assertBidResultClassificationContract(
+				context,
+				{
+					...section,
+					classificationStates: [
+						section.classificationStates[0],
+						{ ...section.classificationStates[1], bidClsfcNo: '3' }
+					]
+				},
+				null
+			)
+		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+		expect(() =>
 			assertBidResultClassificationContract(context, { ...section, results: [] }, null)
+		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+		expect(() =>
+			assertBidResultClassificationContract(
+				context,
+				{
+					...section,
+					results: [result('2', '1', '2'), result('10', '1', '10')]
+				},
+				null
+			)
+		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+		expect(() =>
+			assertBidResultClassificationContract(
+				context,
+				{ ...section, results: [result('12', '3', '1')] },
+				null
+			)
+		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+	});
+
+	it('requires construction results to omit classification states', () => {
+		const context: BidNoticeClassificationContext = {
+			scope: 'NOTICE',
+			selectedBidClsfcNo: null,
+			knownClassificationCount: 0,
+			classifications: []
+		};
+		const section: BidNoticeResultSection = {
+			bidNoticeId: '7',
+			sectionCollectionState: completedState,
+			completeness: 'NOT_PUBLISHED',
+			noticeLevelState: null,
+			classificationStates: [],
+			results: []
+		};
+
+		expect(() => assertBidResultClassificationContract(context, section, null)).not.toThrow();
+		expect(() =>
+			assertBidResultClassificationContract(
+				context,
+				{
+					...section,
+					classificationStates: [
+						{
+							bidClsfcNo: '1',
+							completeness: 'NOT_PUBLISHED',
+							sectionCollectionState: completedState
+						}
+					]
+				},
+				null
+			)
+		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
+	});
+
+	it('requires numeric classification ordering across 1, 2, and 10 result groups', () => {
+		const identities = ['1', '2', '10'];
+		const context: BidNoticeClassificationContext = {
+			scope: 'CLASSIFICATION',
+			selectedBidClsfcNo: null,
+			knownClassificationCount: identities.length,
+			classifications: identities.map((bidClsfcNo) => ({ bidClsfcNo }))
+		};
+		const classificationStates = identities.map((bidClsfcNo) => ({
+			bidClsfcNo,
+			completeness: 'RESULTS_AVAILABLE' as const,
+			sectionCollectionState: completedState
+		}));
+		const orderedResults = identities.map((bidClsfcNo) =>
+			result(`result-${bidClsfcNo}`, bidClsfcNo, '1')
+		);
+		const section: BidNoticeResultSection = {
+			bidNoticeId: '7',
+			sectionCollectionState: completedState,
+			completeness: 'RESULTS_AVAILABLE',
+			noticeLevelState: null,
+			classificationStates,
+			results: orderedResults
+		};
+
+		expect(() => assertBidResultClassificationContract(context, section, null)).not.toThrow();
+		expect(() =>
+			assertBidResultClassificationContract(
+				context,
+				{
+					...section,
+					results: [
+						result('result-1', '1', '1'),
+						result('result-10', '10', '1'),
+						result('result-2', '2', '1')
+					]
+				},
+				null
+			)
 		).toThrow('개찰결과 분류 상태 응답이 MAT-132 계약과 일치하지 않습니다.');
 	});
 });
