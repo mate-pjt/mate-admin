@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { LoadError } from '$lib/api/load-error';
+	import type { BidNoticeBaseAmountSection } from '../domain/bid-notice-base-amount';
 	import type { BidNoticeDetail } from '../domain/bid-notice';
 	import { formatDateTime } from '$lib/ui/format';
 	import { sourceValueLabel } from '../domain/bid-notice-labels';
@@ -7,13 +9,30 @@
 	import BidNoticeJointSupplySection from './BidNoticeJointSupplySection.svelte';
 	import BidNoticeProcedureSection from './BidNoticeProcedureSection.svelte';
 
-	let { notice }: { notice: BidNoticeDetail } = $props();
+	let {
+		notice,
+		baseAmounts,
+		baseAmountsError,
+		onbaseretry
+	}: {
+		notice: BidNoticeDetail;
+		baseAmounts: BidNoticeBaseAmountSection | null;
+		baseAmountsError: LoadError | null;
+		onbaseretry: () => void;
+	} = $props();
 	const sourceDateTime = (value: string | null) => sourceValueLabel(value, formatDateTime);
 	const isConstruction = $derived(notice.header.bidType === 'CONSTRUCTION');
 </script>
 
 <div class="overview-grid">
-	<BidNoticeAmountSection amount={notice.amount} bidType={notice.header.bidType} />
+	<BidNoticeAmountSection
+		amount={notice.amount}
+		bidType={notice.header.bidType}
+		expectedBidClsfcNo={notice.classificationContext.selectedBidClsfcNo}
+		{baseAmounts}
+		{baseAmountsError}
+		{onbaseretry}
+	/>
 	<BidNoticeProcedureSection
 		procedure={notice.procedure}
 		referenceNumber={notice.header.referenceNumber}

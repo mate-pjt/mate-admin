@@ -1,6 +1,16 @@
 <script lang="ts">
-	import type { LoadError } from '$lib/api/load-error';
-	import { requestBidNoticePurchaseItemCollection } from '$lib/features/bid-notices/api/bid-notice-purchase-item-api';
+	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { toLoadError, type LoadError } from '$lib/api/load-error';
+	import { getBidNoticeBaseAmounts } from '$lib/features/bid-notices/api/bid-notice-base-amount-api';
+	import {
+		getBidNoticePurchaseItems,
+		requestBidNoticePurchaseItemCollection
+	} from '$lib/features/bid-notices/api/bid-notice-purchase-item-api';
+	import type { BidNoticeBaseAmountSection } from '$lib/features/bid-notices/domain/bid-notice-base-amount';
+	import type { BidNoticeClassificationContext } from '$lib/features/bid-notices/domain/bid-notice';
+	import { groupPurchaseItemsByClassification } from '$lib/features/bid-notices/domain/bid-notice-classification';
+	import { assertKnownClassificationRows } from '$lib/features/bid-notices/domain/bid-notice-classification-contract';
 	import type {
 		BidNoticePurchaseItemSection,
 		PurchaseItemCollectionRequestAccepted
@@ -12,33 +22,60 @@
 		sectionCollectionStateLabel,
 		sectionCollectionStatusTone,
 		sectionFreshnessLabel,
-		sourceValueLabel,
-		valueAvailabilityLabel
+		valueAvailabilityLabel,
+		valueAvailabilityTone
 	} from '$lib/features/bid-notices/domain/bid-notice-labels';
 	import { formatDateTime, formatNumber } from '$lib/ui/format';
 	import ConfirmDialog from '$lib/ui/confirm-dialog/ConfirmDialog.svelte';
 	import Pagination from '$lib/ui/pagination/Pagination.svelte';
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
+	import BidNoticePurchaseItemRows from './BidNoticePurchaseItemRows.svelte';
 
 	let {
-		section,
-		loadError,
+		section: loadedSection,
+		loadError: loadedLoadError,
+		baseAmounts: loadedBaseAmounts,
+		baseAmountsError: loadedBaseAmountsError,
+		classificationContext,
 		loading = false,
 		noticeId,
 		contextKey,
 		canRecollect = false,
-		onretry,
 		onaccepted
 	}: {
 		section: BidNoticePurchaseItemSection | null;
 		loadError: LoadError | null;
+		baseAmounts: BidNoticeBaseAmountSection | null;
+		baseAmountsError: LoadError | null;
+		classificationContext: BidNoticeClassificationContext;
 		loading?: boolean;
 		noticeId: string;
 		contextKey: string;
 		canRecollect?: boolean;
-		onretry: () => void;
 		onaccepted?: () => void | Promise<void>;
 	} = $props();
+	let section = $state<BidNoticePurchaseItemSection | null>(null);
+	let loadError = $state<LoadError | null>(null);
+	let baseAmounts = $state<BidNoticeBaseAmountSection | null>(null);
+	let baseAmountsError = $state<LoadError | null>(null);
+	let purchaseRetrying = $state(false);
+	let baseAmountsRetrying = $state(false);
+	let purchaseRetryVersion = 0;
+	let baseAmountsRetryVersion = 0;
+
+	// route가 새 공고·분류·page의 초기 resource를 전달할 때만 local retry 결과를 새 입력으로 교체한다.
+	$effect(() => {
+		void contextKey;
+		void page.url.searchParams.get('purchaseItemPage');
+		section = loadedSection;
+		loadError = loadedLoadError;
+		baseAmounts = loadedBaseAmounts;
+		baseAmountsError = loadedBaseAmountsError;
+		purchaseRetrying = false;
+		baseAmountsRetrying = false;
+		purchaseRetryVersion += 1;
+		baseAmountsRetryVersion += 1;
+	});
 
 	let pendingContextKey = $state<string | null>(null);
 	let idempotencyKey = $state<string | null>(null);
@@ -57,6 +94,12 @@
 	const displayedRequestError = $derived(
 		requestError && requestError.contextKey === contextKey ? requestError.message : null
 	);
+	const selectedBidClsfcNo = $derived(classificationContext.selectedBidClsfcNo);
+	const groups = $derived(
+		!selectedBidClsfcNo
+			? groupPurchaseItemsByClassification(classificationContext, section, baseAmounts)
+			: []
+	);
 
 	const availableMoney = (
 		amount: number | null,
@@ -71,17 +114,110 @@
 		}
 		return `${formatNumber(summary.minUnitPrice)}원 ~ ${formatNumber(summary.maxUnitPrice)}원`;
 	}
-	const quantity = (amount: number | null, unit: string | null) =>
-		amount == null
-			? sourceValueLabel(amount)
-			: `${formatNumber(amount)} · 단위 ${sourceValueLabel(unit)}`;
-	const deliveryPeriod = (deadline: string | null, days: number | null) => {
-		const values = [
-			deadline == null ? null : `기한 ${deadline}`,
-			days == null ? null : `기간 ${formatNumber(days)}일`
-		].filter((value): value is string => value !== null);
-		return values.length ? values.join(' · ') : sourceValueLabel(deadline);
-	};
+
+	/** 그룹 선택 시 현재 tab과 목록 복귀 위치는 유지하고 section 내부 pagination만 초기화한다. */
+	function groupHref(bidClsfcNo: string): string {
+		const params = new SvelteURLSearchParams(page.url.searchParams);
+		params.set('tab', 'purchase-items');
+		params.set('bidClsfcNo', bidClsfcNo);
+		params.delete('purchaseItemPage');
+		params.delete('sourceTracePage');
+		params.delete('auditEventPage');
+		params.delete('bidResultId');
+		params.delete('resultModal');
+		params.delete('participantPage');
+		return `?${params.toString()}`;
+	}
+
+	/** Backend가 준 분류 row만 찾고 누락을 다른 분류나 판정 전으로 대신하지 않는다. */
+	function baseAmountItem(bidClsfcNo: string): BidNoticeBaseAmountSection['items'][number] | null {
+		return baseAmounts?.items.find((candidate) => candidate.bidClsfcNo === bidClsfcNo) ?? null;
+	}
+
+	/** 금액 availability만 값 문구로 바꾸며 수집 실패·stale 상태는 별도 badge와 시각으로 남긴다. */
+	function baseAmountValueLabel(bidClsfcNo: string): string {
+		if (baseAmountsRetrying) return '기초금액 확인 중';
+		if (baseAmountsError) return '기초금액 조회 실패';
+		if (!baseAmounts) return '기초금액 응답 없음';
+		const item = baseAmountItem(bidClsfcNo);
+		return item
+			? availableValueLabel(
+					item.availability,
+					item.baseAmount,
+					(value) => `${formatNumber(value)}원`
+				)
+			: '상태 계약 누락';
+	}
+
+	/** 구매품목 실패 retry는 현재 분류·page의 품목 API만 다시 호출하고 성공한 기초금액은 유지한다. */
+	async function retryPurchaseItems(): Promise<void> {
+		if (purchaseRetrying) return;
+		const requestedContextKey = contextKey;
+		const requestedPage = page.url.searchParams.get('purchaseItemPage');
+		const requestVersion = ++purchaseRetryVersion;
+		purchaseRetrying = true;
+		loadError = null;
+		try {
+			const rawPage = page.url.searchParams.get('purchaseItemPage');
+			const purchaseItemPage = rawPage && /^\d+$/.test(rawPage) ? Number(rawPage) : 0;
+			const result = await getBidNoticePurchaseItems(
+				fetch,
+				noticeId,
+				Number.isSafeInteger(purchaseItemPage) ? purchaseItemPage : 0,
+				50,
+				selectedBidClsfcNo
+			);
+			assertKnownClassificationRows(
+				classificationContext.classifications.map(({ bidClsfcNo }) => bidClsfcNo),
+				result.items.map(({ bidClsfcNo }) => bidClsfcNo),
+				'구매품목'
+			);
+			if (
+				requestVersion !== purchaseRetryVersion ||
+				requestedContextKey !== contextKey ||
+				requestedPage !== page.url.searchParams.get('purchaseItemPage')
+			)
+				return;
+			section = result;
+		} catch (error) {
+			if (
+				requestVersion !== purchaseRetryVersion ||
+				requestedContextKey !== contextKey ||
+				requestedPage !== page.url.searchParams.get('purchaseItemPage')
+			)
+				return;
+			loadError = { ...toLoadError(error), title: '구매품목을 불러오지 못했습니다.' };
+		} finally {
+			if (requestVersion === purchaseRetryVersion) purchaseRetrying = false;
+		}
+	}
+
+	/** 기초금액 실패 retry는 금액 API만 다시 호출하고 현재 구매품목 page와 재수집 상태는 유지한다. */
+	async function retryBaseAmounts(): Promise<void> {
+		if (baseAmountsRetrying) return;
+		const requestedContextKey = contextKey;
+		const requestVersion = ++baseAmountsRetryVersion;
+		baseAmountsRetrying = true;
+		baseAmountsError = null;
+		try {
+			const result = await getBidNoticeBaseAmounts(fetch, noticeId, selectedBidClsfcNo);
+			assertKnownClassificationRows(
+				classificationContext.classifications.map(({ bidClsfcNo }) => bidClsfcNo),
+				result.items.map(({ bidClsfcNo }) => bidClsfcNo),
+				'기초금액'
+			);
+			if (requestVersion !== baseAmountsRetryVersion || requestedContextKey !== contextKey) return;
+			baseAmounts = result;
+		} catch (error) {
+			if (requestVersion !== baseAmountsRetryVersion || requestedContextKey !== contextKey) return;
+			baseAmountsError = {
+				...toLoadError(error),
+				title: '분류별 기초금액을 불러오지 못했습니다.'
+			};
+		} finally {
+			if (requestVersion === baseAmountsRetryVersion) baseAmountsRetrying = false;
+		}
+	}
 
 	function requestConfirmation() {
 		if (!canRecollect || loading || requestPending || displayedAccepted) return;
@@ -131,11 +267,81 @@
 	}
 </script>
 
-<section class="purchase-items" aria-labelledby="purchase-item-title" aria-busy={loading}>
+{#snippet baseAmountFact(bidClsfcNo: string)}
+	{@const item = baseAmountItem(bidClsfcNo)}
+	<div class="base-amount-fact">
+		<strong>{baseAmountValueLabel(bidClsfcNo)}</strong>
+		<div class="base-amount-states">
+			{#if item}
+				<StatusBadge
+					label={valueAvailabilityLabel(item.availability)}
+					tone={valueAvailabilityTone(item.availability)}
+					compact
+				/>
+			{/if}
+			{#if baseAmounts}
+				<StatusBadge
+					label={sectionCollectionStateLabel(baseAmounts.sectionCollectionState)}
+					tone={sectionCollectionStatusTone(baseAmounts.sectionCollectionState.status)}
+					compact
+				/>
+			{/if}
+		</div>
+		{#if baseAmounts?.sectionCollectionState.freshness === 'STALE'}
+			<small>
+				마지막 정상 수집 {lastSuccessfulCollectionLabel(
+					baseAmounts.sectionCollectionState,
+					formatDateTime
+				)}
+			</small>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet classificationGroups()}
+	<div class="classification-groups">
+		{#each groups as group (group.bidClsfcNo)}
+			<article class="classification-group">
+				<header>
+					<div>
+						<strong>{group.bidClsfcNo}분류</strong>
+						<span>기초금액</span>
+						{@render baseAmountFact(group.bidClsfcNo)}
+					</div>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a href={groupHref(group.bidClsfcNo)}>해당 분류 공고 보기</a>
+				</header>
+				{#if group.items.length}
+					<BidNoticePurchaseItemRows items={group.items} />
+				{:else}
+					<p class="group-empty">
+						{loadError
+							? '구매품목 조회 실패로 현재 품목을 확인할 수 없습니다.'
+							: '현재 페이지에 표시된 구매품목이 없습니다.'}
+					</p>
+				{/if}
+			</article>
+		{/each}
+	</div>
+	{#if baseAmountsError}
+		<div class="base-amount-error" role="alert">
+			<span>{baseAmountsError.title}</span>
+			<button type="button" onclick={retryBaseAmounts} disabled={baseAmountsRetrying}
+				>{baseAmountsRetrying ? '금액 확인 중…' : '금액 다시 시도'}</button
+			>
+		</div>
+	{/if}
+{/snippet}
+
+<section
+	class="purchase-items"
+	aria-labelledby="purchase-item-title"
+	aria-busy={loading || purchaseRetrying || baseAmountsRetrying}
+>
 	<div class="section-heading">
 		<div>
 			<h2 id="purchase-item-title">구매품목</h2>
-			<p>나라장터에서 수집한 물품 공고의 최신 활성 품목입니다.</p>
+			<p>나라장터에서 수집한 물품·용역 공고의 최신 활성 품목입니다.</p>
 		</div>
 		<div class="section-actions">
 			{#if section}
@@ -191,7 +397,7 @@
 		</div>
 	{/if}
 
-	{#if loading}
+	{#if loading || (purchaseRetrying && !section)}
 		<div class="section-state" role="status">
 			<strong>구매품목을 불러오는 중입니다.</strong>
 			<p>최신 수집 상태와 품목 목록을 확인하고 있습니다.</p>
@@ -200,8 +406,21 @@
 		<div class="section-state error" role="alert">
 			<strong>{loadError.title}</strong>
 			<p>{loadError.description}</p>
-			<button type="button" onclick={onretry}>다시 시도</button>
+			<button type="button" onclick={retryPurchaseItems} disabled={purchaseRetrying}
+				>{purchaseRetrying ? '불러오는 중…' : '다시 시도'}</button
+			>
 		</div>
+		{#if selectedBidClsfcNo}
+			<div class="selected-base-amount">
+				<span>{selectedBidClsfcNo}분류 기초금액</span>
+				{@render baseAmountFact(selectedBidClsfcNo)}
+				{#if baseAmountsError}<button type="button" onclick={retryBaseAmounts}
+						>금액 다시 시도</button
+					>{/if}
+			</div>
+		{:else if groups.length}
+			{@render classificationGroups()}
+		{/if}
 	{:else if section}
 		{#if section.sectionCollectionState.status === 'FAILED' || section.sectionCollectionState.status === 'PARTIALLY_FAILED'}
 			<div class="failure-notice" role="status">
@@ -245,44 +464,24 @@
 			</div>
 		</div>
 
-		{#if section.items.length}
-			<div class="table-region">
-				<table>
-					<thead>
-						<tr>
-							<th>품목</th>
-							<th>규격</th>
-							<th>수량</th>
-							<th>단가</th>
-							<th>납품기한</th>
-							<th>납품장소·조건</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each section.items as item (item.key)}
-							<tr>
-								<td class="item-name">
-									<strong>{sourceValueLabel(item.detailedItemName)}</strong>
-									<small
-										>{sourceValueLabel(item.itemClassificationName)} · 분류번호 {sourceValueLabel(
-											item.itemClassificationNo
-										)} · 세부번호 {sourceValueLabel(item.detailedItemNo)} · 순번
-										{item.productSequenceNo}</small
-									>
-								</td>
-								<td>{sourceValueLabel(item.specification)}</td>
-								<td class="number">{quantity(item.quantity, item.unit)}</td>
-								<td class="number">{availableMoney(item.unitPrice, item.unitPriceAvailability)}</td>
-								<td>{deliveryPeriod(item.deliveryDeadline, item.deliveryDays)}</td>
-								<td>
-									<strong class="delivery-place">{sourceValueLabel(item.deliveryPlace)}</strong>
-									<small>{sourceValueLabel(item.deliveryCondition)}</small>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+		{#if selectedBidClsfcNo}
+			<div class="selected-base-amount">
+				<span>{selectedBidClsfcNo}분류 기초금액</span>
+				{@render baseAmountFact(selectedBidClsfcNo)}
+				{#if baseAmountsError}<button type="button" onclick={retryBaseAmounts}
+						>금액 다시 시도</button
+					>{/if}
 			</div>
+			{#if section.items.length}
+				<BidNoticePurchaseItemRows items={section.items} />
+			{:else}
+				<div class="section-state empty">
+					<strong>선택한 분류에 구매품목이 없습니다.</strong>
+					<p>{sectionCollectionStateLabel(section.sectionCollectionState)}</p>
+				</div>
+			{/if}
+		{:else if groups.length}
+			{@render classificationGroups()}
 		{:else}
 			<div class="section-state empty">
 				<strong
@@ -473,50 +672,84 @@
 		font-weight: var(--font-weight-semibold);
 		overflow-wrap: anywhere;
 	}
-	.table-region {
-		overflow-x: auto;
-		border: 1px solid var(--border);
-		border-bottom: 0;
-		border-radius: 6px 6px 0 0;
+	.selected-base-amount,
+	.classification-group > header,
+	.base-amount-error {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
 	}
-	table {
-		width: 100%;
-		min-width: 1040px;
-		border-collapse: collapse;
+	.selected-base-amount {
+		margin-bottom: 10px;
+		padding: 11px 12px;
+		border: 1px solid var(--primary-300);
+		border-radius: 6px;
+		background: var(--primary-100);
+		font-size: var(--font-size-body-sm);
+	}
+	.base-amount-fact {
+		display: grid;
+		justify-items: end;
+		gap: 5px;
+	}
+	.base-amount-states {
+		display: flex;
+		justify-content: flex-end;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.base-amount-fact small {
+		color: var(--muted);
 		font-size: var(--font-size-caption);
 	}
-	th,
-	td {
-		padding: 10px 12px;
-		border-bottom: 1px solid var(--grayscale-200);
-		text-align: left;
-		vertical-align: top;
+	.classification-groups {
+		display: grid;
+		gap: 14px;
 	}
-	th {
+	.classification-group {
+		padding: 12px;
+		border: 1px solid var(--grayscale-200);
+		border-radius: 8px;
+	}
+	.classification-group > header {
+		margin-bottom: 10px;
+	}
+	.classification-group > header div {
+		display: grid;
+		gap: 3px;
+	}
+	.classification-group > header span {
+		color: var(--muted);
+		font-size: var(--font-size-caption);
+	}
+	.classification-group > header a,
+	.selected-base-amount button,
+	.base-amount-error button {
+		display: inline-flex;
+		min-height: 32px;
+		align-items: center;
+		padding: 0 10px;
+		border: 1px solid var(--primary);
+		border-radius: 6px;
+		background: var(--basic-white);
+		color: var(--primary-700);
+		font-size: var(--font-size-caption);
+		font-weight: var(--font-weight-semibold);
+		cursor: pointer;
+	}
+	.group-empty,
+	.base-amount-error {
+		margin: 0;
+		padding: 14px;
 		background: var(--grayscale-50);
 		color: var(--muted);
-		font-weight: var(--font-weight-semibold);
-		white-space: nowrap;
+		font-size: var(--font-size-caption);
 	}
-	tbody tr:last-child td {
-		border-bottom: 0;
-	}
-	.item-name {
-		min-width: 250px;
-	}
-	.item-name strong,
-	.delivery-place {
-		display: block;
-		font-weight: var(--font-weight-semibold);
-	}
-	td small {
-		display: block;
-		margin-top: 4px;
-		color: var(--muted);
-		line-height: var(--line-height-140);
-	}
-	.number {
-		white-space: nowrap;
+	.base-amount-error {
+		margin-top: 10px;
+		border: 1px solid #ffd5d5;
+		color: var(--danger);
 	}
 	.section-state {
 		display: grid;
@@ -561,7 +794,10 @@
 		.failure-notice,
 		.accepted-notice,
 		.request-error,
-		.section-meta {
+		.section-meta,
+		.classification-group > header,
+		.selected-base-amount,
+		.base-amount-error {
 			align-items: flex-start;
 			flex-direction: column;
 		}
@@ -573,6 +809,12 @@
 		}
 		.summary-grid {
 			grid-template-columns: 1fr;
+		}
+		.base-amount-fact {
+			justify-items: start;
+		}
+		.base-amount-states {
+			justify-content: flex-start;
 		}
 	}
 </style>

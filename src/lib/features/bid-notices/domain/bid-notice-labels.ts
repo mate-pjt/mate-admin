@@ -61,9 +61,9 @@ export function isBaseAmountCollectionTarget(value: BidType): boolean {
 	return value === 'CONSTRUCTION';
 }
 
-/** 구매품목 API는 물품 공고에만 의미가 있다. */
+/** 구매품목 API는 분류 identity를 가진 물품·용역 공고에 의미가 있다. */
 export function isPurchaseItemCollectionTarget(value: BidType): boolean {
-	return value === 'GOODS';
+	return value === 'GOODS' || value === 'SERVICE';
 }
 
 export function contractMethodLabel(value: ContractMethod): string {

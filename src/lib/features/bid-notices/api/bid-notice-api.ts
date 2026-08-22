@@ -1,5 +1,6 @@
 import { getJson } from '$lib/api/http-client';
 import type { BidNoticeDetail, BidNoticePage } from '../domain/bid-notice';
+import { assertClassificationEcho } from '../domain/bid-notice-classification-contract';
 import { buildSupportedBidNoticeApiParams, type BidNoticeQuery } from '../domain/bid-notice-query';
 import {
 	mapBidNoticeDetail,
@@ -20,10 +21,23 @@ export async function getBidNotices(fetcher: Fetch, query: BidNoticeQuery): Prom
 	return mapBidNoticePage(dto);
 }
 
-export async function getBidNotice(fetcher: Fetch, id: string): Promise<BidNoticeDetail> {
+/** 선택 분류가 있을 때만 query를 전달하며, query 없는 물품·용역은 Backend의 전체 공고 문맥을 유지한다. */
+export async function getBidNotice(
+	fetcher: Fetch,
+	id: string,
+	bidClsfcNo: string | null = null
+): Promise<BidNoticeDetail> {
+	const query = bidClsfcNo ? new URLSearchParams({ bidClsfcNo }) : undefined;
 	const dto = await getJson<BidNoticeDetailDto>(
 		fetcher,
-		`${BID_NOTICES_PATH}/${encodeURIComponent(id)}`
+		`${BID_NOTICES_PATH}/${encodeURIComponent(id)}`,
+		query
 	);
-	return mapBidNoticeDetail(dto);
+	const detail = mapBidNoticeDetail(dto);
+	assertClassificationEcho(
+		bidClsfcNo,
+		detail.classificationContext.selectedBidClsfcNo,
+		'공고 상세'
+	);
+	return detail;
 }

@@ -84,6 +84,12 @@ describe('bid notice detail mapper', () => {
 				agreementDeadlineAvailability: 'NOT_PROVIDED',
 				regionalMandatoryStatus: 'REFER_TO_NOTICE'
 			},
+			classificationContext: {
+				scope: 'CLASSIFICATION',
+				selectedBidClsfcNo: null,
+				knownClassificationCount: 1,
+				classifications: [{ bidClsfcNo: '1' }]
+			},
 			schedule: {
 				noticePublishedAt: null,
 				bidQualificationRegistrationDeadlineAt: null,
@@ -112,5 +118,41 @@ describe('bid notice detail mapper', () => {
 		});
 		expect(mapped.jointSupply).toEqual(dto.jointSupply);
 		expect(mapped.eligibility.industries).toEqual([{ name: '전문용역' }]);
+
+		expect(() =>
+			mapBidNoticeDetail({
+				...dto,
+				classificationContext: {
+					...dto.classificationContext,
+					selectedBidClsfcNo: '2'
+				}
+			})
+		).toThrow('공고 분류 identity 응답이 MAT-132 계약과 일치하지 않습니다.');
+		expect(() =>
+			mapBidNoticeDetail({
+				...dto,
+				classificationContext: {
+					...dto.classificationContext,
+					knownClassificationCount: 2,
+					classifications: [{ bidClsfcNo: '1' }, { bidClsfcNo: '1' }]
+				}
+			})
+		).toThrow('공고 분류 identity 응답이 MAT-132 계약과 일치하지 않습니다.');
+		expect(
+			mapBidNoticeDetail({
+				...dto,
+				classificationContext: {
+					scope: 'CLASSIFICATION',
+					selectedBidClsfcNo: null,
+					knownClassificationCount: 0,
+					classifications: []
+				}
+			}).classificationContext
+		).toEqual({
+			scope: 'CLASSIFICATION',
+			selectedBidClsfcNo: null,
+			knownClassificationCount: 0,
+			classifications: []
+		});
 	});
 });

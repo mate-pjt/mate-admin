@@ -9,23 +9,33 @@ import {
 	type BidNoticePurchaseItemSectionDto,
 	type PurchaseItemCollectionRequestAcceptedDto
 } from './bid-notice-purchase-item-mapper';
+import { assertSelectedClassificationRows } from '../domain/bid-notice-classification-contract';
 import { toBidNoticeIdNumber } from './bid-notice-id';
 
 type Fetch = typeof fetch;
 
+/** 선택 분류가 있으면 구매품목 query에 같은 identity를 전달하고, 없으면 전체 품목 page를 요청한다. */
 export async function getBidNoticePurchaseItems(
 	fetcher: Fetch,
 	bidNoticeId: string,
 	page: number,
-	size = 50
+	size = 50,
+	bidClsfcNo: string | null = null
 ): Promise<BidNoticePurchaseItemSection> {
 	const query = new URLSearchParams({ page: String(page), size: String(size) });
+	if (bidClsfcNo) query.set('bidClsfcNo', bidClsfcNo);
 	const dto = await getJson<BidNoticePurchaseItemSectionDto>(
 		fetcher,
 		`/v1/bid-notices/${encodeURIComponent(bidNoticeId)}/purchase-items`,
 		query
 	);
-	return mapBidNoticePurchaseItemSection(dto);
+	const section = mapBidNoticePurchaseItemSection(dto);
+	assertSelectedClassificationRows(
+		bidClsfcNo,
+		section.items.map(({ bidClsfcNo: rowIdentity }) => rowIdentity),
+		'구매품목'
+	);
+	return section;
 }
 
 export async function requestBidNoticePurchaseItemCollection(

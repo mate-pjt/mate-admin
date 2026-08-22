@@ -278,10 +278,10 @@ describe('bid notice operational labels', () => {
 		expect(bidNoticeDataQualityLabel('COLLECTION_FAILED')).toBe('수집 실패');
 	});
 
-	it('shows purchase items only for goods and translates contract methods', () => {
+	it('shows purchase items for goods and services and translates contract methods', () => {
 		expect(isPurchaseItemCollectionTarget('GOODS')).toBe(true);
 		expect(isPurchaseItemCollectionTarget('CONSTRUCTION')).toBe(false);
-		expect(isPurchaseItemCollectionTarget('SERVICE')).toBe(false);
+		expect(isPurchaseItemCollectionTarget('SERVICE')).toBe(true);
 		expect(contractMethodLabel('PRIVATE')).toBe('수의계약');
 	});
 
