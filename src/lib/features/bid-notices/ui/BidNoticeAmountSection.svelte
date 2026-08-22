@@ -1,9 +1,10 @@
 <script lang="ts">
+	import type { LoadError } from '$lib/api/load-error';
+	import type { BidNoticeBaseAmountSection } from '../domain/bid-notice-base-amount';
 	import type { BidNoticeAmount, BidType } from '../domain/bid-notice';
 	import {
 		aValueStatusLabel,
 		availableValueLabel,
-		baseAmountValueLabel,
 		collectedValueLabel,
 		lastSuccessfulCollectionLabel,
 		lowerBoundRateValueLabel,
@@ -16,7 +17,21 @@
 	import { formatDateTime, formatNumber } from '$lib/ui/format';
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
 
-	let { amount, bidType }: { amount: BidNoticeAmount; bidType: BidType } = $props();
+	let {
+		amount,
+		bidType,
+		expectedBidClsfcNo,
+		baseAmounts,
+		baseAmountsError,
+		onbaseretry
+	}: {
+		amount: BidNoticeAmount;
+		bidType: BidType;
+		expectedBidClsfcNo: string | null;
+		baseAmounts: BidNoticeBaseAmountSection | null;
+		baseAmountsError: LoadError | null;
+		onbaseretry: () => void;
+	} = $props();
 	const isConstruction = $derived(bidType === 'CONSTRUCTION');
 	const budgetAmountLabel = $derived(isConstruction ? '예산금액' : '배정예산금액');
 	const money = (value: number | null) =>
@@ -25,12 +40,45 @@
 		value: number | null,
 		availability: BidNoticeAmount['projectAmountAvailability']
 	) => availableValueLabel(availability, value, (provided) => `${formatNumber(provided)}원`);
-	const baseAmountDisplay = $derived(
-		collectedValueLabel(
-			amount.baseAmountCollectionState,
-			baseAmountValueLabel(amount.basePrice, amount.baseAmountPublicationStatus)
-		)
+	/** 상세이 기대한 분류/NOTICE scope와 응답 echo·금액 행 identity가 모두 일치하는지 검증한다. */
+	const baseAmountIdentityMatches = $derived(
+		baseAmounts === null ||
+			(isConstruction
+				? baseAmounts.scope === 'NOTICE' &&
+					baseAmounts.requestedBidClsfcNo === null &&
+					baseAmounts.items.every((item) => item.bidClsfcNo === null)
+				: baseAmounts.scope === 'CLASSIFICATION' &&
+					baseAmounts.requestedBidClsfcNo === expectedBidClsfcNo &&
+					(expectedBidClsfcNo === null ||
+						baseAmounts.items.every((item) => item.bidClsfcNo === expectedBidClsfcNo)))
 	);
+	/** 선택 분류 응답은 요청 identity와 같은 금액만 채택해 다른 분류의 첫 행을 대신 표시하지 않는다. */
+	const baseAmountItem = $derived(
+		!baseAmountIdentityMatches
+			? null
+			: baseAmounts?.scope === 'CLASSIFICATION' && baseAmounts.requestedBidClsfcNo
+				? (baseAmounts.items.find((item) => item.bidClsfcNo === baseAmounts.requestedBidClsfcNo) ??
+					null)
+				: (baseAmounts?.items[0] ?? null)
+	);
+	/** 전체 분류 화면은 금액을 임의 선택하지 않고, 선택·NOTICE 화면만 Backend의 실제 한 행을 표시한다. */
+	const baseAmountDisplay = $derived.by(() => {
+		if (baseAmountsError) return '기초금액 조회 실패';
+		if (!baseAmounts) return '기초금액 응답 없음';
+		if (!baseAmountIdentityMatches) return '분류 identity 불일치 · 상태 계약 누락';
+		if (baseAmounts.scope === 'CLASSIFICATION' && baseAmounts.requestedBidClsfcNo === null) {
+			return '분류별 금액 · 분류 선택 후 확인';
+		}
+		if (!baseAmountItem) return '상태 계약 누락';
+		return collectedValueLabel(
+			baseAmounts.sectionCollectionState,
+			availableValueLabel(
+				baseAmountItem.availability,
+				baseAmountItem.baseAmount,
+				(provided) => `${formatNumber(provided)}원`
+			)
+		);
+	});
 	const aValueDisplay = $derived(
 		collectedValueLabel(
 			amount.aValueCollectionState,
@@ -72,28 +120,32 @@
 			<dt>예정가격 결정방법</dt>
 			<dd>{sourceValueLabel(amount.priceDecisionMethod)}</dd>
 		</div>
-		{#if isConstruction}
-			<div>
-				<dt>기초금액</dt>
-				<dd class="collected-value">
-					<div class="value-status">
-						<span>{baseAmountDisplay}</span>
+		<div>
+			<dt>기초금액</dt>
+			<dd class="collected-value">
+				<div class="value-status">
+					<span>{baseAmountDisplay}</span>
+					{#if baseAmounts}
 						<StatusBadge
-							label={sectionCollectionStateLabel(amount.baseAmountCollectionState)}
-							tone={sectionCollectionStatusTone(amount.baseAmountCollectionState.status)}
+							label={sectionCollectionStateLabel(baseAmounts.sectionCollectionState)}
+							tone={sectionCollectionStatusTone(baseAmounts.sectionCollectionState.status)}
 							compact
 						/>
-					</div>
-					{#if amount.baseAmountCollectionState.freshness === 'STALE'}
-						<span class="last-successful">
-							마지막 정상 수집 {lastSuccessfulCollectionLabel(
-								amount.baseAmountCollectionState,
-								formatDateTime
-							)}
-						</span>
+					{:else if baseAmountsError}
+						<button type="button" class="inline-retry" onclick={onbaseretry}>다시 시도</button>
 					{/if}
-				</dd>
-			</div>
+				</div>
+				{#if baseAmounts?.sectionCollectionState.freshness === 'STALE'}
+					<span class="last-successful">
+						마지막 정상 수집 {lastSuccessfulCollectionLabel(
+							baseAmounts.sectionCollectionState,
+							formatDateTime
+						)}
+					</span>
+				{/if}
+			</dd>
+		</div>
+		{#if isConstruction}
 			<div>
 				<dt>A값 상태</dt>
 				<dd class="collected-value">
@@ -186,6 +238,15 @@
 	.last-successful {
 		color: var(--muted);
 		font-size: var(--font-size-caption);
+	}
+	.inline-retry {
+		min-height: 30px;
+		padding: 0 9px;
+		border: 1px solid var(--grayscale-300);
+		border-radius: 6px;
+		background: var(--basic-white);
+		font-weight: var(--font-weight-semibold);
+		cursor: pointer;
 	}
 	@media (max-width: 760px) {
 		dl div {

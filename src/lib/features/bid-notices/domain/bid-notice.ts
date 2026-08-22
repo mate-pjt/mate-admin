@@ -116,6 +116,13 @@ export interface BidNoticeHeader {
 	noticeUrl: string | null;
 }
 
+export interface BidNoticeClassificationContext {
+	scope: 'NOTICE' | 'CLASSIFICATION';
+	selectedBidClsfcNo: string | null;
+	knownClassificationCount: number;
+	classifications: Array<{ bidClsfcNo: string }>;
+}
+
 export interface BidNoticeAmount {
 	budgetAmount: number | null;
 	estimatedPrice: number | null;
@@ -211,4 +218,5 @@ export interface BidNoticeDetail {
 		bidCloseAt: string | null;
 		openAt: string | null;
 	};
+	classificationContext: BidNoticeClassificationContext;
 }

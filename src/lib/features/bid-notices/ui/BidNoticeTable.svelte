@@ -4,6 +4,7 @@
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
 	import { formatDateTime, formatNumber } from '$lib/ui/format';
 	import type { AdminBidNoticeSummary } from '../domain/bid-notice';
+	import { bidNoticeDisplayName } from '../domain/bid-notice-classification';
 	import {
 		purchaseItemStatusLabel,
 		purchaseItemStatusTone
@@ -80,9 +81,11 @@
 
 	/** 실제 분류가 둘 이상인 펼쳐진 행에만 Backend identity suffix를 붙인다. */
 	function rowTitle(item: AdminBidNoticeSummary): string {
-		return item.row.knownClassificationCount >= 2 && item.row.bidClsfcNo
-			? `${item.notice.noticeName} [${item.row.bidClsfcNo}분류]`
-			: item.notice.noticeName;
+		return bidNoticeDisplayName(
+			item.notice.noticeName,
+			item.row.knownClassificationCount,
+			item.row.bidClsfcNo
+		);
 	}
 
 	const sourceDateTime = (value: string | null) => sourceValueLabel(value, formatDateTime);

@@ -5,9 +5,11 @@ import type {
 	ValueAvailability
 } from './bid-notice';
 
-export type PurchaseItemBusinessType = Extract<BidType, 'GOODS'>;
+export type PurchaseItemBusinessType = Extract<BidType, 'GOODS' | 'SERVICE'>;
 export type PurchaseItemSectionStatus = EnrichmentStatus;
 export type PurchaseItemCollectionRequestStatus = 'PENDING';
+export type PurchaseItemSpecificationType =
+	'INLINE_TEXT' | 'DOCUMENT_REFERENCE' | 'SOURCE_NOT_PROVIDED';
 
 export interface BidNoticePurchaseItem {
 	key: string;
@@ -18,6 +20,7 @@ export interface BidNoticePurchaseItem {
 	detailedItemNo: string | null;
 	detailedItemName: string | null;
 	specification: string | null;
+	specificationType: PurchaseItemSpecificationType;
 	quantity: number | null;
 	unit: string | null;
 	unitPrice: number | null;
@@ -62,5 +65,5 @@ export interface PurchaseItemCollectionRequestAccepted {
 }
 
 export function supportsPurchaseItems(bidType: BidType): bidType is PurchaseItemBusinessType {
-	return bidType === 'GOODS';
+	return bidType === 'GOODS' || bidType === 'SERVICE';
 }

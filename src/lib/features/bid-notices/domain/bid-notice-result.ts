@@ -54,7 +54,14 @@ export interface BidNoticeResultSection {
 		plannedOpenAt: string | null;
 		recheck: { phase: string; status: string; nextCheckAt: string | null } | null;
 	} | null;
+	classificationStates: BidResultClassificationState[];
 	results: BidNoticeResult[];
+}
+
+export interface BidResultClassificationState {
+	bidClsfcNo: string;
+	completeness: BidResultCompleteness;
+	sectionCollectionState: SectionCollectionState;
 }
 
 export interface BidResultParticipantPage extends PageResult<BidResultParticipant> {

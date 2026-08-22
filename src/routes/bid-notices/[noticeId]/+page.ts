@@ -5,11 +5,20 @@ import {
 	getBidNoticeSourceTraces
 } from '$lib/features/bid-notices/api/admin-bid-notice-api';
 import { getBidNoticeAttachments } from '$lib/features/bid-notices/api/bid-notice-attachment-api';
+import { getBidNoticeBaseAmounts } from '$lib/features/bid-notices/api/bid-notice-base-amount-api';
 import { getBidNoticePurchaseItems } from '$lib/features/bid-notices/api/bid-notice-purchase-item-api';
 import {
 	getBidNoticeResults,
 	getBidResultParticipants
 } from '$lib/features/bid-notices/api/bid-notice-result-api';
+import {
+	assertBidResultClassificationContract,
+	parseBidResultModalQuery
+} from '$lib/features/bid-notices/domain/bid-notice-classification';
+import {
+	assertKnownClassificationRows,
+	assertParticipantResultIdentity
+} from '$lib/features/bid-notices/domain/bid-notice-classification-contract';
 import type { PageLoad } from './$types';
 
 export type BidNoticeDetailTab =
@@ -51,16 +60,25 @@ function safeListHref(rawValue: string | null, currentUrl: URL): string {
 	}
 }
 
-export const load: PageLoad = async ({ fetch, params, url, parent }) => {
+/**
+ * 현재 tab과 Backend가 확인한 선택 분류를 각 section 요청에 연결한다.
+ * 결과 모달은 전체 분류 요약 위에 열리므로 modal query가 있으면 결과 section만 전체 범위로 조회한다.
+ */
+export const load: PageLoad = async ({ fetch, params, url, parent, depends }) => {
 	const requestedTab = tabValue(url.searchParams.get('tab'));
 	const parentData = await parent();
 	const tab =
-		requestedTab === 'purchase-items' && parentData.notice?.header.bidType !== 'GOODS'
+		requestedTab === 'purchase-items' &&
+		parentData.notice?.header.bidType !== 'GOODS' &&
+		parentData.notice?.header.bidType !== 'SERVICE'
 			? 'overview'
 			: requestedTab;
+	const selectedBidClsfcNo = parentData.notice?.classificationContext.selectedBidClsfcNo ?? null;
 	const shared = {
 		tab,
 		listHref: safeListHref(url.searchParams.get('returnTo'), url),
+		baseAmounts: null,
+		baseAmountsError: null,
 		purchaseItems: null,
 		purchaseItemsError: null,
 		attachments: null,
@@ -77,26 +95,94 @@ export const load: PageLoad = async ({ fetch, params, url, parent }) => {
 		auditEventsError: null
 	};
 
-	if (tab === 'purchase-items') {
+	if (tab === 'overview') {
+		depends('app:bid-notice:base-amounts');
 		try {
+			const baseAmounts = await getBidNoticeBaseAmounts(fetch, params.noticeId, selectedBidClsfcNo);
+			if (parentData.notice?.classificationContext.scope === 'CLASSIFICATION') {
+				assertKnownClassificationRows(
+					parentData.notice.classificationContext.classifications.map(
+						({ bidClsfcNo }) => bidClsfcNo
+					),
+					baseAmounts.items.map(({ bidClsfcNo }) => bidClsfcNo),
+					'기초금액'
+				);
+			}
 			return {
 				...shared,
-				purchaseItems: await getBidNoticePurchaseItems(
-					fetch,
-					params.noticeId,
-					pageValue(url.searchParams.get('purchaseItemPage'), 50),
-					50
-				)
+				baseAmounts
 			};
 		} catch (error) {
 			return {
 				...shared,
-				purchaseItemsError: sectionError(error, '구매품목을 불러오지 못했습니다.')
+				baseAmountsError: sectionError(error, '기초금액을 불러오지 못했습니다.')
 			};
 		}
 	}
 
+	if (tab === 'purchase-items') {
+		depends('app:bid-notice:purchase-items');
+		depends('app:bid-notice:base-amounts');
+		const [purchaseResult, baseAmountResult] = await Promise.allSettled([
+			getBidNoticePurchaseItems(
+				fetch,
+				params.noticeId,
+				pageValue(url.searchParams.get('purchaseItemPage'), 50),
+				50,
+				selectedBidClsfcNo
+			),
+			getBidNoticeBaseAmounts(fetch, params.noticeId, selectedBidClsfcNo)
+		]);
+		let purchaseItems = purchaseResult.status === 'fulfilled' ? purchaseResult.value : null;
+		let purchaseItemsError =
+			purchaseResult.status === 'rejected'
+				? sectionError(purchaseResult.reason, '구매품목을 불러오지 못했습니다.')
+				: null;
+		let baseAmounts = baseAmountResult.status === 'fulfilled' ? baseAmountResult.value : null;
+		let baseAmountsError =
+			baseAmountResult.status === 'rejected'
+				? sectionError(baseAmountResult.reason, '분류별 기초금액을 불러오지 못했습니다.')
+				: null;
+		if (parentData.notice?.classificationContext.scope === 'CLASSIFICATION') {
+			const knownBidClsfcNos = parentData.notice.classificationContext.classifications.map(
+				({ bidClsfcNo }) => bidClsfcNo
+			);
+			try {
+				if (purchaseItems) {
+					assertKnownClassificationRows(
+						knownBidClsfcNos,
+						purchaseItems.items.map(({ bidClsfcNo }) => bidClsfcNo),
+						'구매품목'
+					);
+				}
+			} catch (error) {
+				purchaseItems = null;
+				purchaseItemsError = sectionError(error, '구매품목을 불러오지 못했습니다.');
+			}
+			try {
+				if (baseAmounts) {
+					assertKnownClassificationRows(
+						knownBidClsfcNos,
+						baseAmounts.items.map(({ bidClsfcNo }) => bidClsfcNo),
+						'기초금액'
+					);
+				}
+			} catch (error) {
+				baseAmounts = null;
+				baseAmountsError = sectionError(error, '분류별 기초금액을 불러오지 못했습니다.');
+			}
+		}
+		return {
+			...shared,
+			purchaseItems,
+			purchaseItemsError,
+			baseAmounts,
+			baseAmountsError
+		};
+	}
+
 	if (tab === 'attachments') {
+		depends('app:bid-notice:attachments');
 		try {
 			return { ...shared, attachments: await getBidNoticeAttachments(fetch, params.noticeId) };
 		} catch (error) {
@@ -108,31 +194,94 @@ export const load: PageLoad = async ({ fetch, params, url, parent }) => {
 	}
 
 	if (tab === 'bid-results') {
-		const bidResultId = url.searchParams.get('bidResultId');
-		const [resultsResult, participantsResult] = await Promise.allSettled([
-			getBidNoticeResults(fetch, params.noticeId),
-			bidResultId
-				? getBidResultParticipants(
+		depends('app:bid-notice:results');
+		const modalQuery = parseBidResultModalQuery(url.searchParams);
+		if (modalQuery.invalid) {
+			return {
+				...shared,
+				bidResultsError: {
+					status: 0,
+					title: '개찰결과 주소를 확인할 수 없습니다.',
+					description: '분류별 개찰·낙찰 목록에서 실제 회차를 다시 선택해 주세요.'
+				}
+			};
+		}
+		const bidResultId = modalQuery.bidResultId;
+		const resultModalOpen = modalQuery.modalOpen;
+		const modalBidClsfcNo = url.searchParams.get('bidClsfcNo');
+		const modalClassificationIsKnown =
+			modalBidClsfcNo !== null &&
+			parentData.notice?.classificationContext.scope === 'CLASSIFICATION' &&
+			parentData.notice.classificationContext.classifications.some(
+				({ bidClsfcNo }) => bidClsfcNo === modalBidClsfcNo
+			);
+		if (resultModalOpen && !modalClassificationIsKnown) {
+			return {
+				...shared,
+				bidResultsError: {
+					status: 0,
+					title: '결과 분류를 확인할 수 없습니다.',
+					description: '현재 공고의 실제 분류에서 개찰·낙찰 결과를 다시 선택해 주세요.'
+				}
+			};
+		}
+		const resultScopeBidClsfcNo = resultModalOpen ? null : selectedBidClsfcNo;
+		let resultsResult;
+		try {
+			resultsResult = await getBidNoticeResults(fetch, params.noticeId, resultScopeBidClsfcNo);
+			if (parentData.notice) {
+				assertBidResultClassificationContract(
+					parentData.notice.classificationContext,
+					resultsResult,
+					resultScopeBidClsfcNo
+				);
+			}
+		} catch (error) {
+			return {
+				...shared,
+				bidResultsError: sectionError(error, '개찰·낙찰 결과를 불러오지 못했습니다.')
+			};
+		}
+
+		let participants = null;
+		let participantsError = null;
+		if (bidResultId) {
+			const selectedResult = resultsResult.results.find(
+				(result) => result.id === bidResultId && result.bidClsfcNo === modalBidClsfcNo
+			);
+			if (selectedResult) {
+				depends('app:bid-notice:participants');
+				try {
+					const participantPage = await getBidResultParticipants(
 						fetch,
 						params.noticeId,
 						bidResultId,
 						pageValue(url.searchParams.get('participantPage'), 50),
 						50
-					)
-				: Promise.resolve(null)
-		]);
+					);
+					assertParticipantResultIdentity(
+						selectedResult.bidClsfcNo,
+						selectedResult.rbidNo,
+						participantPage.bidClsfcNo,
+						participantPage.rbidNo
+					);
+					participants = participantPage;
+				} catch (error) {
+					participantsError = sectionError(error, '참여업체를 불러오지 못했습니다.');
+				}
+			} else {
+				participantsError = {
+					status: 0,
+					title: '선택한 개찰결과를 확인할 수 없습니다.',
+					description: '현재 공고 분류에 속한 실제 결과를 다시 선택해 주세요.'
+				};
+			}
+		}
 		return {
 			...shared,
-			bidResults: resultsResult.status === 'fulfilled' ? resultsResult.value : null,
-			bidResultsError:
-				resultsResult.status === 'rejected'
-					? sectionError(resultsResult.reason, '개찰·낙찰 결과를 불러오지 못했습니다.')
-					: null,
-			participants: participantsResult.status === 'fulfilled' ? participantsResult.value : null,
-			participantsError:
-				participantsResult.status === 'rejected'
-					? sectionError(participantsResult.reason, '참여업체를 불러오지 못했습니다.')
-					: null
+			bidResults: resultsResult,
+			participants,
+			participantsError
 		};
 	}
 

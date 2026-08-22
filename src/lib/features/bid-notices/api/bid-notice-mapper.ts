@@ -82,6 +82,7 @@ export interface BidNoticeDetailDto {
 	};
 	jointSupply: BidNoticeDetail['jointSupply'];
 	schedule: BidNoticeDetail['schedule'];
+	classificationContext: BidNoticeDetail['classificationContext'];
 	originalNotice: { available: boolean; noticeUrl: string | null };
 }
 
@@ -115,6 +116,7 @@ export function mapBidNoticePage(dto: BidNoticePageDto): BidNoticePage {
 	return { ...dto, items: dto.items.map(mapBidNoticeSummary) };
 }
 
+/** 상세 응답을 화면 model로 옮기면서 하위 공고 분류 catalog의 일관성을 함께 검증한다. */
 export function mapBidNoticeDetail(dto: BidNoticeDetailDto): BidNoticeDetail {
 	return {
 		id: String(dto.id),
@@ -139,6 +141,49 @@ export function mapBidNoticeDetail(dto: BidNoticeDetailDto): BidNoticeDetail {
 			industries: dto.eligibility.industries.map(({ name }) => ({ name }))
 		},
 		jointSupply: dto.jointSupply,
-		schedule: dto.schedule
+		schedule: dto.schedule,
+		classificationContext: mapClassificationContext(dto)
 	};
+}
+
+/**
+ * Backend가 돌려준 전체 분류 목록과 선택 identity가 서로 모순되면 첫 분류로 대신하지 않고
+ * 상세 전체를 계약 오류로 처리해 잘못된 하위 공고가 화면에 표시되지 않게 한다.
+ */
+function mapClassificationContext(
+	dto: BidNoticeDetailDto
+): BidNoticeDetail['classificationContext'] {
+	const context = dto.classificationContext;
+	const identities = context.classifications.map(({ bidClsfcNo }) => bidClsfcNo);
+	const canonical = identities.every(
+		(identity) => identity.length > 0 && identity === identity.trim()
+	);
+	const unique = new Set(identities).size === identities.length;
+	const selectedIsKnown =
+		context.selectedBidClsfcNo === null || identities.includes(context.selectedBidClsfcNo);
+	const countIsValid =
+		Number.isSafeInteger(context.knownClassificationCount) &&
+		context.knownClassificationCount >= 0 &&
+		context.knownClassificationCount === identities.length;
+	const constructionContract =
+		dto.header.bidType !== 'CONSTRUCTION' ||
+		(context.scope === 'NOTICE' &&
+			context.selectedBidClsfcNo === null &&
+			context.knownClassificationCount === 0);
+	const classifiedContract =
+		dto.header.bidType === 'CONSTRUCTION' ||
+		(context.scope === 'CLASSIFICATION' &&
+			(context.knownClassificationCount > 0 || context.selectedBidClsfcNo === null));
+
+	if (
+		!canonical ||
+		!unique ||
+		!selectedIsKnown ||
+		!countIsValid ||
+		!constructionContract ||
+		!classifiedContract
+	) {
+		throw new Error('공고 분류 identity 응답이 MAT-132 계약과 일치하지 않습니다.');
+	}
+	return context;
 }

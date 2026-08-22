@@ -8,11 +8,13 @@
 		bidTypeLabel,
 		isPurchaseItemCollectionTarget
 	} from '$lib/features/bid-notices/domain/bid-notice-labels';
+	import { bidNoticeDisplayName } from '$lib/features/bid-notices/domain/bid-notice-classification';
 	import BidNoticeAttachments from '$lib/features/bid-notices/ui/BidNoticeAttachments.svelte';
 	import BidNoticeBidResults from '$lib/features/bid-notices/ui/BidNoticeBidResults.svelte';
 	import BidNoticeOperations from '$lib/features/bid-notices/ui/BidNoticeOperations.svelte';
 	import BidNoticeOverview from '$lib/features/bid-notices/ui/BidNoticeOverview.svelte';
 	import BidNoticePurchaseItems from '$lib/features/bid-notices/ui/BidNoticePurchaseItems.svelte';
+	import BidNoticeClassificationNavigation from '$lib/features/bid-notices/ui/BidNoticeClassificationNavigation.svelte';
 	import PageHeader from '$lib/ui/page-header/PageHeader.svelte';
 	import PageState from '$lib/ui/page-state/PageState.svelte';
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
@@ -35,10 +37,38 @@
 			: null
 	);
 	const visibleTab = $derived(pendingTab ?? data.tab);
-	const tabLoading = $derived(Boolean(pendingTab && pendingTab !== data.tab));
-	const contextKey = $derived(`${data.notice?.id ?? ''}:${data.management?.revision ?? ''}`);
+	/** 같은 분류 모달의 회차만 바꿀 때는 기존 dialog를 유지해 focus와 화면 문맥이 끊기지 않게 한다. */
+	const staysInSameResultModal = $derived(
+		Boolean(
+			page.url.searchParams.get('bidResultId') &&
+			navigating.to?.url.searchParams.get('bidResultId') &&
+			navigating.to.url.pathname === page.url.pathname &&
+			navigating.to.url.searchParams.get('tab') === page.url.searchParams.get('tab') &&
+			navigating.to.url.searchParams.get('bidClsfcNo') === page.url.searchParams.get('bidClsfcNo')
+		)
+	);
+	/** 같은 route에서 tab·분류·모달 identity가 바뀌는 동안 이전 문맥의 section을 새 화면처럼 보여주지 않는다. */
+	const navigationContextChanged = $derived(
+		Boolean(
+			navigating.to?.url.pathname === page.url.pathname &&
+			((['tab', 'bidClsfcNo', 'resultModal'] as const).some(
+				(key) => navigating.to?.url.searchParams.get(key) !== page.url.searchParams.get(key)
+			) ||
+				(navigating.to.url.searchParams.get('bidResultId') !==
+					page.url.searchParams.get('bidResultId') &&
+					!staysInSameResultModal))
+		)
+	);
+	const tabLoading = $derived(
+		Boolean(pendingTab && pendingTab !== data.tab) || navigationContextChanged
+	);
+	/** 분류를 바꾸면 재수집 confirmation과 접수 결과가 이전 하위 공고에서 이어지지 않게 문맥을 구분한다. */
+	const contextKey = $derived(
+		`${data.notice?.id ?? ''}:${data.notice?.classificationContext.selectedBidClsfcNo ?? 'ALL'}:${data.management?.revision ?? ''}`
+	);
 	const canOperate = $derived(hasPermission(data.adminSession, 'BID_NOTICE_OPERATE'));
 
+	/** 탭 이동은 실제 분류와 목록 복귀 위치를 유지하고 이전 탭의 modal·pagination만 버린다. */
 	function tabHref(tab: BidNoticeDetailTab): string {
 		const params = new SvelteURLSearchParams(page.url.searchParams);
 		params.set('tab', tab);
@@ -47,6 +77,7 @@
 			'sourceTracePage',
 			'auditEventPage',
 			'bidResultId',
+			'resultModal',
 			'participantPage'
 		])
 			params.delete(key);
@@ -60,6 +91,11 @@
 				url.pathname.includes('/admin/nara/purchase-item-collection-requests') ||
 				url.pathname.includes('/admin/nara/base-amount-collection-requests')
 		);
+	}
+
+	/** section retry가 다른 성공 section을 다시 가리지 않도록 load의 개별 dependency만 무효화한다. */
+	async function retrySection(section: 'base-amounts' | 'attachments') {
+		await invalidate(`app:bid-notice:${section}`);
 	}
 </script>
 
@@ -75,7 +111,11 @@
 	{@const notice = data.notice}
 	<PageHeader
 		eyebrow={`${notice.sourceKey.bidNtceNo}-${notice.sourceKey.bidNtceOrd}`}
-		title={notice.header.noticeName}
+		title={bidNoticeDisplayName(
+			notice.header.noticeName,
+			notice.classificationContext.knownClassificationCount,
+			notice.classificationContext.selectedBidClsfcNo
+		)}
 		description={`${bidTypeLabel(notice.header.bidType)} 공고`}
 	>
 		{#snippet actions()}
@@ -91,6 +131,8 @@
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/snippet}
 	</PageHeader>
+
+	<BidNoticeClassificationNavigation context={notice.classificationContext} />
 
 	<div class="status-row">
 		<div>
@@ -118,31 +160,39 @@
 			description="선택한 항목의 최신 정보를 확인하고 있습니다."
 		/>
 	{:else if visibleTab === 'overview'}
-		<BidNoticeOverview {notice} />
+		<BidNoticeOverview
+			{notice}
+			baseAmounts={data.baseAmounts}
+			baseAmountsError={data.baseAmountsError}
+			onbaseretry={() => retrySection('base-amounts')}
+		/>
 	{:else if visibleTab === 'purchase-items'}
 		<BidNoticePurchaseItems
 			section={data.purchaseItems}
 			loadError={data.purchaseItemsError}
+			baseAmounts={data.baseAmounts}
+			baseAmountsError={data.baseAmountsError}
+			classificationContext={notice.classificationContext}
 			noticeId={notice.id}
 			{contextKey}
 			canRecollect={canOperate &&
 				Boolean(data.management?.availableActions.includes('RECOLLECT_PURCHASE_ITEMS'))}
-			onretry={() => invalidateAll()}
 			onaccepted={refreshCurrentDetail}
 		/>
 	{:else if visibleTab === 'attachments'}
 		<BidNoticeAttachments
 			section={data.attachments}
 			loadError={data.attachmentsError}
-			onretry={() => invalidateAll()}
+			onretry={() => retrySection('attachments')}
 		/>
 	{:else if visibleTab === 'bid-results'}
 		<BidNoticeBidResults
+			{notice}
 			section={data.bidResults}
 			loadError={data.bidResultsError}
 			participants={data.participants}
 			participantsError={data.participantsError}
-			onretry={() => invalidateAll()}
+			loading={staysInSameResultModal}
 		/>
 	{:else if visibleTab === 'operations'}
 		<BidNoticeOperations
