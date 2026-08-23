@@ -2,23 +2,35 @@
 	import type { LoadError } from '$lib/api/load-error';
 	import type { BidNoticeBaseAmountSection } from '../domain/bid-notice-base-amount';
 	import type { BidNoticeDetail } from '../domain/bid-notice';
+	import type { BidNoticeRelatedSlice } from '../domain/bid-notice-related';
 	import { formatDateTime } from '$lib/ui/format';
 	import { sourceValueLabel } from '../domain/bid-notice-labels';
 	import BidNoticeAmountSection from './BidNoticeAmountSection.svelte';
 	import BidNoticeEligibilitySection from './BidNoticeEligibilitySection.svelte';
 	import BidNoticeJointSupplySection from './BidNoticeJointSupplySection.svelte';
 	import BidNoticeProcedureSection from './BidNoticeProcedureSection.svelte';
+	import BidNoticeRelatedNotices from './BidNoticeRelatedNotices.svelte';
 
 	let {
 		notice,
 		baseAmounts,
 		baseAmountsError,
-		onbaseretry
+		onbaseretry,
+		relatedNotices,
+		relatedNoticesError,
+		relatedNoticesLoading,
+		listHref,
+		onrelatedretry
 	}: {
 		notice: BidNoticeDetail;
 		baseAmounts: BidNoticeBaseAmountSection | null;
 		baseAmountsError: LoadError | null;
 		onbaseretry: () => void;
+		relatedNotices: BidNoticeRelatedSlice | null;
+		relatedNoticesError: LoadError | null;
+		relatedNoticesLoading: boolean;
+		listHref: string;
+		onrelatedretry: () => void | Promise<void>;
 	} = $props();
 	const sourceDateTime = (value: string | null) => sourceValueLabel(value, formatDateTime);
 	const isConstruction = $derived(notice.header.bidType === 'CONSTRUCTION');
@@ -92,6 +104,14 @@
 	<BidNoticeEligibilitySection eligibility={notice.eligibility} />
 	<BidNoticeJointSupplySection jointSupply={notice.jointSupply} />
 </div>
+
+<BidNoticeRelatedNotices
+	section={relatedNotices}
+	loadError={relatedNoticesError}
+	loading={relatedNoticesLoading}
+	{listHref}
+	onretry={onrelatedretry}
+/>
 
 <style>
 	.overview-grid {
