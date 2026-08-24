@@ -4,15 +4,11 @@ import type { LoadError } from '$lib/api/load-error';
 import type { BidNoticeRelatedItem, BidNoticeRelatedSlice } from '../domain/bid-notice-related';
 import BidNoticeRelatedNotices from './BidNoticeRelatedNotices.svelte';
 import {
-	relatedNoticeEstimatedPriceLabel,
+	relatedNoticeProjectAmountLabel,
 	relatedNoticeHref,
 	relatedNoticeSectionTitle,
 	relatedNoticeTextLabel
 } from './BidNoticeRelatedNotices.navigation';
-import {
-	isCurrentBidNoticeRelatedRetry,
-	type BidNoticeRelatedRetryIdentity
-} from './BidNoticeRelatedNotices.retry';
 
 function relatedItem(overrides: Partial<BidNoticeRelatedItem> = {}): BidNoticeRelatedItem {
 	return {
@@ -21,9 +17,10 @@ function relatedItem(overrides: Partial<BidNoticeRelatedItem> = {}): BidNoticeRe
 		knownClassificationCount: 2,
 		noticeName: '정보통신 장비 구매',
 		bidType: 'GOODS',
-		orderingRegionName: '서울특별시',
+		participationRegionDisplayName: '서울특별시',
 		noticePublishedAt: '2026-08-23T10:00:00+09:00',
-		estimatedPrice: 3_000_000,
+		projectAmount: 3_300_000,
+		projectAmountAvailability: 'PROVIDED',
 		...overrides
 	};
 }
@@ -63,64 +60,13 @@ describe('BidNoticeRelatedNotices helpers', () => {
 		expect(target.searchParams.has('tab')).toBe(false);
 	});
 
-	it('labels only nullable card facts as missing and keeps zero estimated price', () => {
+	it('labels nullable text and preserves the detailed project amount availability semantics', () => {
 		expect(relatedNoticeTextLabel(null)).toBe('미제공');
 		expect(relatedNoticeTextLabel('부산광역시')).toBe('부산광역시');
-		expect(relatedNoticeEstimatedPriceLabel(null)).toBe('미제공');
-		expect(relatedNoticeEstimatedPriceLabel(0)).toBe('0원');
-		expect(relatedNoticeEstimatedPriceLabel(12_345_000)).toBe('12,345,000원');
-	});
-});
-
-describe('BidNoticeRelatedNotices retry currentness', () => {
-	const originalLoadOperation = Promise.resolve({ section: null, error: null });
-	const retry: BidNoticeRelatedRetryIdentity = {
-		contextKey: '17:2',
-		requestVersion: 1,
-		originalLoadOperation
-	};
-
-	it('accepts a retry only while its context, version, and original load operation are current', () => {
-		expect(
-			isCurrentBidNoticeRelatedRetry(retry, {
-				contextKey: '17:2',
-				requestVersion: 1,
-				originalLoadOperation
-			})
-		).toBe(true);
-	});
-
-	it('rejects an overlapping retry after a newer request version starts', () => {
-		expect(
-			isCurrentBidNoticeRelatedRetry(retry, {
-				contextKey: '17:2',
-				requestVersion: 2,
-				originalLoadOperation
-			})
-		).toBe(false);
-	});
-
-	it.each(['18:2', '17:3'])(
-		'rejects a retry after the route or classification context changes to %s',
-		(contextKey) => {
-			expect(
-				isCurrentBidNoticeRelatedRetry(retry, {
-					contextKey,
-					requestVersion: 1,
-					originalLoadOperation
-				})
-			).toBe(false);
-		}
-	);
-
-	it('rejects a retry after the page replaces the original load operation', () => {
-		expect(
-			isCurrentBidNoticeRelatedRetry(retry, {
-				contextKey: '17:2',
-				requestVersion: 1,
-				originalLoadOperation: Promise.resolve({ section: null, error: null })
-			})
-		).toBe(false);
+		expect(relatedNoticeProjectAmountLabel(null, 'INCOMPLETE_INPUT')).toBe('입력 불완전');
+		expect(relatedNoticeProjectAmountLabel(null, 'SOURCE_NOT_PROVIDED')).toBe('원천 미제공');
+		expect(relatedNoticeProjectAmountLabel(0, 'PROVIDED')).toBe('0원');
+		expect(relatedNoticeProjectAmountLabel(12_345_000, 'PROVIDED')).toBe('12,345,000원');
 	});
 });
 
@@ -150,6 +96,7 @@ describe('BidNoticeRelatedNotices SSR semantics', () => {
 		expect(body).toContain('aria-labelledby="related-notices-loading-title"');
 		expect(body).toContain('aria-busy="true"');
 		expect(body).toContain('aria-live="polite"');
+		expect(body).not.toContain('함께 참여할 수 있는');
 	});
 
 	it('keeps an isolated error and retry button inside the related section state', () => {
@@ -166,13 +113,13 @@ describe('BidNoticeRelatedNotices SSR semantics', () => {
 		expect(body).not.toContain('related-card');
 	});
 
-	it('renders no section shell or heading for an empty related Slice', () => {
+	it('renders an explicit empty state for an empty recommendation tab', () => {
 		const body = renderSection({
 			section: { relationType: null, items: [], page: 0, size: 3, hasNext: false }
 		});
 
-		expect(body).not.toContain('<section');
-		expect(body).not.toContain('<h2');
+		expect(body).toContain('추천 공고가 없습니다.');
+		expect(body).toContain('업종 또는 품목이 일치하는 진행 중 최근공고');
 		expect(body).not.toContain('related-card');
 	});
 
@@ -196,6 +143,7 @@ describe('BidNoticeRelatedNotices SSR semantics', () => {
 			'href="/bid-notices/31?bidClsfcNo=2&amp;returnTo=%2Fbid-notices%3FbidType%3DGOODS"'
 		);
 		expect(body).toContain('<dl');
-		expect(body).toMatch(/<dt[^>]*>추정가격<\/dt>/);
+		expect(body).toMatch(/<dt[^>]*>참가 지역<\/dt>/);
+		expect(body).toMatch(/<dt[^>]*>사업금액<\/dt>/);
 	});
 });

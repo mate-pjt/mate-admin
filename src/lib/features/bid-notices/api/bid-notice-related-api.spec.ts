@@ -11,9 +11,10 @@ function relatedItem(overrides: Record<string, unknown> = {}): Record<string, un
 		knownClassificationCount: 2,
 		noticeName: '정보통신 장비 구매',
 		bidType: 'GOODS',
-		orderingRegionName: '서울특별시',
+		participationRegionDisplayName: '서울특별시',
 		noticePublishedAt: '2026-08-23T10:00:00+09:00',
-		estimatedPrice: 3_000_000,
+		projectAmount: 3_300_000,
+		projectAmountAvailability: 'PROVIDED',
 		...overrides
 	};
 }
@@ -41,16 +42,17 @@ describe('bid notice related notices API', () => {
 			relatedSlice({
 				hasNext: true,
 				items: [
-					relatedItem({ bidNoticeId: 31, estimatedPrice: 9_000_000 }),
+					relatedItem({ bidNoticeId: 31, projectAmount: 9_900_000 }),
 					relatedItem({
 						bidNoticeId: '29',
 						bidClsfcNo: '7',
 						knownClassificationCount: 1,
-						orderingRegionName: null,
+						participationRegionDisplayName: null,
 						noticePublishedAt: '2026-08-23T11:00:00',
-						estimatedPrice: null
+						projectAmount: null,
+						projectAmountAvailability: 'INCOMPLETE_INPUT'
 					}),
-					relatedItem({ bidNoticeId: 27, estimatedPrice: 12_000_000 })
+					relatedItem({ bidNoticeId: 27, projectAmount: 13_200_000 })
 				]
 			})
 		);
@@ -68,17 +70,18 @@ describe('bid notice related notices API', () => {
 			}
 		);
 		expect(result.items.map(({ bidNoticeId }) => bidNoticeId)).toEqual(['31', '29', '27']);
-		expect(result.items.map(({ estimatedPrice }) => estimatedPrice)).toEqual([
-			9_000_000,
+		expect(result.items.map(({ projectAmount }) => projectAmount)).toEqual([
+			9_900_000,
 			null,
-			12_000_000
+			13_200_000
 		]);
 		expect(result.items[1]).toMatchObject({
 			bidClsfcNo: '7',
 			knownClassificationCount: 1,
-			orderingRegionName: null,
+			participationRegionDisplayName: null,
 			noticePublishedAt: '2026-08-23T11:00:00',
-			estimatedPrice: null
+			projectAmount: null,
+			projectAmountAvailability: 'INCOMPLETE_INPUT'
 		});
 		expect(Object.keys(result.items[0] ?? {})).toEqual([
 			'bidNoticeId',
@@ -86,9 +89,10 @@ describe('bid notice related notices API', () => {
 			'knownClassificationCount',
 			'noticeName',
 			'bidType',
-			'orderingRegionName',
+			'participationRegionDisplayName',
 			'noticePublishedAt',
-			'estimatedPrice'
+			'projectAmount',
+			'projectAmountAvailability'
 		]);
 		expect(result.items[0]).not.toHaveProperty('score');
 		expect(result.items[0]).not.toHaveProperty('percentage');
@@ -163,7 +167,10 @@ describe('bid notice related notices API', () => {
 		['unsupported bid type', { bidType: 'SUPPLY' }],
 		['wrong nullable date type', { noticePublishedAt: 20260823 }],
 		['unparseable notice date', { noticePublishedAt: 'not-a-date' }],
-		['negative estimated price', { estimatedPrice: -1 }]
+		['negative project amount', { projectAmount: -1 }],
+		['provided amount without value', { projectAmount: null }],
+		['value without provided state', { projectAmountAvailability: 'INCOMPLETE_INPUT' }],
+		['unsupported amount state', { projectAmountAvailability: 'MISSING' }]
 	])('rejects an invalid related target: %s', (_label, overrides) => {
 		expect(() =>
 			mapBidNoticeRelatedSlice(relatedSlice({ items: [relatedItem(overrides)] }))

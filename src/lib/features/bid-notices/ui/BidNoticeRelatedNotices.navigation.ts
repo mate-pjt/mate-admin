@@ -1,5 +1,7 @@
 import { resolve } from '$app/paths';
 import { formatNumber } from '$lib/ui/format';
+import type { ValueAvailability } from '../domain/bid-notice';
+import { availableValueLabel } from '../domain/bid-notice-labels';
 import type { BidNoticeRelatedItem, BidNoticeRelationType } from '../domain/bid-notice-related';
 
 export function relatedNoticeSectionTitle(relationType: BidNoticeRelationType): string {
@@ -18,6 +20,9 @@ export function relatedNoticeTextLabel(value: string | null): string {
 	return value === null ? '미제공' : value;
 }
 
-export function relatedNoticeEstimatedPriceLabel(value: number | null): string {
-	return value === null ? '미제공' : `${formatNumber(value)}원`;
+export function relatedNoticeProjectAmountLabel(
+	value: number | null,
+	availability: ValueAvailability
+): string {
+	return availableValueLabel(availability, value, (provided) => `${formatNumber(provided)}원`);
 }

@@ -10,13 +10,13 @@ baseline: origin/main@485385f
 
 ## 목적
 
-공고 상세의 공고 정보 탭 아래에서 Backend가 선별한 참여 가능한 같은 업종·품목 최근공고를 최대 3개 카드로 보여주고, 선택한 target 분류 상세로 이동한다.
+공고 상세의 별도 추천 탭에서 Backend가 선별한 같은 업종·품목의 진행 중 최근공고를 최대 3개 카드로 보여주고, 선택한 target 분류 상세로 이동한다.
 
 ## 제외 범위
 
 - Admin에서 유사도·점수·퍼센트·가중치 계산
 - Backend 결과의 재정렬, 후보 보충과 종료 여부 재판정
-- 새 탭, 모바일 전용 UX와 과거 유사공고 기능
+- 모바일 전용 UX와 과거 유사공고 기능
 - Backend, Pipelines, Frontend 변경
 
 ## API fixture 계약
@@ -27,21 +27,21 @@ GET /v1/bid-notices/{bidNoticeId}/related-notices?bidClsfcNo={optional}&page=0&s
 
 - data는 `relationType`, `items`, `page`, `size`, `hasNext`를 제공한다.
 - relationType은 `INDUSTRY`, `DETAILED_ITEM`, `ITEM_CLASSIFICATION` 또는 null이다.
-- item은 `bidNoticeId`, nullable `bidClsfcNo`, `knownClassificationCount`, `noticeName`, `bidType`, nullable `orderingRegionName`, nullable `noticePublishedAt`, nullable `estimatedPrice`를 제공한다.
+- item은 `bidNoticeId`, nullable `bidClsfcNo`, `knownClassificationCount`, `noticeName`, `bidType`, nullable `participationRegionDisplayName`, nullable `noticePublishedAt`, nullable `projectAmount`, `projectAmountAvailability`를 제공한다.
 - 점수·퍼센트·가중치는 fixture, domain과 UI에 만들지 않는다.
 - `INDUSTRY`는 `같은 업종 최근공고`, 품목 relation은 `같은 품목 최근공고`로 표시한다.
 - Backend의 기존 page naming에 맞춘 `items`를 사용하며 Admin은 반환 순서를 그대로 표시한다.
 - 업종 relation은 Backend가 직접 요구 업종과 대체 참여 허용 업종을 포함한 최종 유효 참가 업종 집합으로 확정하며, Admin은 이 근거를 재계산하지 않는다.
-- 추정가격은 카드 표시 필드일 뿐 관련 공고 선별·정렬 기준이 아니며, Admin도 가격으로 결과를 필터링하거나 재정렬하지 않는다.
+- 사업금액은 카드 표시 필드일 뿐 관련 공고 선별·정렬 기준이 아니며, Admin도 가격으로 결과를 필터링하거나 재정렬하지 않는다.
 
 ## 화면·상태 계약
 
-- 별도 탭 없이 공고 정보 탭의 전체 상세 정보 아래에 전체 너비 섹션을 배치한다.
+- 공고 정보와 분리된 추천 탭에 전체 너비 섹션을 배치하고, 공고 정보 탭에서는 관련 API를 요청하지 않는다.
 - Desktop에서 동일 너비 카드 최대 3개를 한 줄로 표시하고 기본 반응형만 유지한다.
 - 카드 전체를 클릭할 수 있고 target bidNoticeId·bidClsfcNo와 현재 목록 returnTo를 새 상세 URL에 보존한다.
-- 업무 유형 badge, 기존 분류별 공고명 formatter, 발주 지역, 공고일, 추정가격을 표시한다.
-- nullable 값은 `미제공`으로 표시하고 추정가격 대신 예산·기초금액을 사용하지 않는다.
-- items가 비었으면 섹션 전체를 숨긴다.
+- 업무 유형 badge, 기존 분류별 공고명 formatter, 참가 지역, 공고일, 상세와 동일한 사업금액을 표시한다.
+- nullable 참가 지역은 `미제공`으로 표시하고 사업금액은 상세와 같은 availability 문구를 사용한다. 추정가격·예산·기초금액·구매품목 합계로 대체하지 않는다.
+- items가 비었으면 추천 탭 안에 명시적인 빈 상태를 표시한다.
 - API 실패는 상세 본문과 기초금액을 가리지 않는 섹션 내부 오류·다시 시도로 격리한다.
 - 일부 카드 필드 누락은 다른 카드나 상세 본문을 숨기지 않는다.
 
@@ -49,7 +49,7 @@ GET /v1/bid-notices/{bidNoticeId}/related-notices?bidClsfcNo={optional}&page=0&s
 
 - API adapter는 URL과 DTO shape를 소유하고 Backend 응답을 Admin domain으로 검증·변환한다.
 - Domain mapper는 relationType, Slice metadata, bid type, target identity와 canonical bidClsfcNo 계약을 검증한다. 결과 선별·재정렬은 하지 않는다.
-- Route load는 overview에서 기초금액과 관련 공고를 독립적으로 병렬 요청하고 각 성공·실패를 별도 상태로 보존한다.
+- Route load는 추천 탭에서만 관련 공고를 독립 promise로 요청하고 성공·실패를 추천 탭 안에 격리한다.
 - UI component는 검증된 domain 결과를 제목·카드·빈 상태·오류 상태로 표현하고, 링크에는 기존 상세 navigation 규칙을 재사용한다.
 - 기존 공고명, 업무 유형, 날짜·금액 formatting을 재사용하고 의미가 다른 fallback 값을 만들지 않는다.
 
@@ -80,11 +80,12 @@ git diff --check
 git diff --name-only
 ```
 
-### `mat131-step2-related-overview-section`
+### `mat131-step2-related-recommendation-tab`
 
-- overview load가 기초금액과 관련 공고를 병렬로 독립 처리하게 연결한다.
-- 빈 결과 숨김, 격리된 오류·다시 시도, 동적 제목과 최대 3개 카드 UI를 완성한다.
+- 공고 정보에서는 관련 공고를 조회하지 않고 별도 추천 탭에서만 독립적으로 요청한다.
+- 명시적 빈 결과, 격리된 오류·다시 시도, 동적 제목과 최대 3개 카드 UI를 완성한다.
 - 카드가 target 분류와 기존 returnTo를 보존해 상세로 이동하는지 route/component test로 검증한다.
+- 참가 지역과 상세의 사업금액을 표시하고 다른 의미의 발주 지역·추정가격으로 대체하지 않는다.
 - 기존 overview, tab, 분류 navigation과 base amount retry를 회귀시키지 않는다.
 
 Focused validation:
@@ -98,11 +99,11 @@ git diff --name-only
 
 ## done_when
 
-- overview에서 Backend 순서의 진행 중 관련 공고를 최대 3개 카드로 표시한다.
+- 추천 탭에서만 Backend 순서의 진행 중 관련 공고를 최대 3개 카드로 표시한다.
 - relationType에 따라 같은 업종/같은 품목 제목이 정확히 바뀐다.
-- 결과가 없거나 현재 공고가 종료돼 Backend가 빈 items를 주면 섹션을 숨긴다.
+- 결과가 없거나 현재 공고가 종료돼 Backend가 빈 items를 주면 명시적 빈 상태를 표시한다.
 - target 분류 상세 링크와 기존 목록 returnTo가 보존된다.
-- nullable 카드 값은 미제공으로 표시되고 의미가 다른 금액으로 대체되지 않는다.
+- nullable 참가 지역은 미제공으로, 사업금액은 상세와 같은 availability 문구로 표시되며 다른 의미의 값으로 대체되지 않는다.
 - 관련 API 지연·실패·재시도가 기존 상세와 성공 section을 방해하지 않는다.
 - 점수·퍼센트·가중치가 화면과 client contract에 없다.
 
@@ -126,9 +127,9 @@ git diff --name-only
 - 다시 시도가 다른 성공 section을 무효화하지 않는가
 - target bidClsfcNo가 누락·변형되거나 부모 상세로 잘못 이동하지 않는가
 - returnTo에 외부 URL이나 다른 Admin 경로가 들어가지 않는가
-- nullable estimatedPrice를 budget/base amount로 잘못 표시하지 않는가
+- 사업금액을 estimatedPrice·budget·base amount·구매품목 합계로 대체하지 않는가
 - Admin이 대체 허용 업종이나 가격을 근거로 Backend 결과를 다시 선별·정렬하지 않는가
-- 빈 items에서 제목·빈 card shell이 남지 않는가
+- 빈 items에서 공백 탭이나 빈 card shell이 남지 않는가
 
 ## Final validation
 

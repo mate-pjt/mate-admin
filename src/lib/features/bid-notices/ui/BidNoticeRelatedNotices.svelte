@@ -7,7 +7,7 @@
 	import { bidTypeLabel } from '../domain/bid-notice-labels';
 	import type { BidNoticeRelatedSlice } from '../domain/bid-notice-related';
 	import {
-		relatedNoticeEstimatedPriceLabel,
+		relatedNoticeProjectAmountLabel,
 		relatedNoticeHref,
 		relatedNoticeSectionTitle,
 		relatedNoticeTextLabel
@@ -34,7 +34,7 @@
 {#if loading}
 	<section class="related-state" aria-labelledby="related-notices-loading-title" aria-busy="true">
 		<h2 id="related-notices-loading-title">관련 최근공고</h2>
-		<p aria-live="polite">현재 공고와 함께 참여할 수 있는 최근공고를 불러오고 있습니다.</p>
+		<p aria-live="polite">현재 공고와 업종 또는 품목이 일치하는 최근공고를 불러오고 있습니다.</p>
 	</section>
 {:else if loadError}
 	<div class="related-state">
@@ -45,7 +45,14 @@
 			onaction={onretry}
 		/>
 	</div>
-{:else if section && section.items.length > 0 && section.relationType}
+{:else if !section || section.items.length === 0 || !section.relationType}
+	<div class="related-state">
+		<PageState
+			title="추천 공고가 없습니다."
+			description="현재 공고와 업종 또는 품목이 일치하는 진행 중 최근공고가 없습니다."
+		/>
+	</div>
+{:else}
 	<section class="related-notices" aria-labelledby="related-notices-title">
 		<h2 id="related-notices-title">{relatedNoticeSectionTitle(section.relationType)}</h2>
 		<ul>
@@ -66,16 +73,21 @@
 						</div>
 						<dl>
 							<div>
-								<dt>발주 지역</dt>
-								<dd>{relatedNoticeTextLabel(item.orderingRegionName)}</dd>
+								<dt>참가 지역</dt>
+								<dd>{relatedNoticeTextLabel(item.participationRegionDisplayName)}</dd>
 							</div>
 							<div>
 								<dt>공고일</dt>
 								<dd>{noticeDateLabel(item.noticePublishedAt)}</dd>
 							</div>
 							<div>
-								<dt>추정가격</dt>
-								<dd>{relatedNoticeEstimatedPriceLabel(item.estimatedPrice)}</dd>
+								<dt>사업금액</dt>
+								<dd>
+									{relatedNoticeProjectAmountLabel(
+										item.projectAmount,
+										item.projectAmountAvailability
+									)}
+								</dd>
 							</div>
 						</dl>
 					</a>

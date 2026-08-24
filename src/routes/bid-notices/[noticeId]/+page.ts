@@ -25,10 +25,11 @@ import { assertBidNoticeRelatedSourceContract } from '$lib/features/bid-notices/
 import type { PageLoad } from './$types';
 
 export type BidNoticeDetailTab =
-	'overview' | 'purchase-items' | 'attachments' | 'bid-results' | 'operations';
+	'overview' | 'recommendations' | 'purchase-items' | 'attachments' | 'bid-results' | 'operations';
 
 const TAB_VALUES: BidNoticeDetailTab[] = [
 	'overview',
+	'recommendations',
 	'purchase-items',
 	'attachments',
 	'bid-results',
@@ -71,7 +72,7 @@ function safeListHref(rawValue: string | null, currentUrl: URL): string {
 /**
  * 현재 tab과 Backend가 확인한 선택 분류를 각 section 요청에 연결한다.
  * 결과 모달은 전체 분류 요약 위에 열리므로 modal query가 있으면 결과 section만 전체 범위로 조회한다.
- * overview의 관련공고는 기초금액을 기다리는 동안 함께 시작하되 별도 promise로 넘겨 상세 표시를 막지 않는다.
+ * 추천 탭의 관련공고는 별도 promise로 넘겨 탭 shell 표시를 막지 않는다.
  */
 export const load: PageLoad = async ({ fetch, params, url, parent, depends }) => {
 	const requestedTab = tabValue(url.searchParams.get('tab'));
@@ -107,19 +108,7 @@ export const load: PageLoad = async ({ fetch, params, url, parent, depends }) =>
 
 	if (tab === 'overview') {
 		depends('app:bid-notice:base-amounts');
-		depends('app:bid-notice:related-notices');
 		const baseAmountsRequest = getBidNoticeBaseAmounts(fetch, params.noticeId, selectedBidClsfcNo);
-		const relatedNotices = getBidNoticeRelatedNotices(fetch, params.noticeId, selectedBidClsfcNo)
-			.then((section): BidNoticeRelatedOutcome => {
-				if (parentData.notice) {
-					assertBidNoticeRelatedSourceContract(parentData.notice.header.bidType, section);
-				}
-				return { section, error: null };
-			})
-			.catch((error): BidNoticeRelatedOutcome => ({
-				section: null,
-				error: sectionError(error, '관련 최근공고를 불러오지 못했습니다.')
-			}));
 		const [baseAmountsResult] = await Promise.allSettled([baseAmountsRequest]);
 		let baseAmounts = baseAmountsResult.status === 'fulfilled' ? baseAmountsResult.value : null;
 		let baseAmountsError =
@@ -140,7 +129,23 @@ export const load: PageLoad = async ({ fetch, params, url, parent, depends }) =>
 			baseAmounts = null;
 			baseAmountsError = sectionError(error, '기초금액을 불러오지 못했습니다.');
 		}
-		return { ...shared, baseAmounts, baseAmountsError, relatedNotices };
+		return { ...shared, baseAmounts, baseAmountsError };
+	}
+
+	if (tab === 'recommendations') {
+		depends('app:bid-notice:related-notices');
+		const relatedNotices = getBidNoticeRelatedNotices(fetch, params.noticeId, selectedBidClsfcNo)
+			.then((section): BidNoticeRelatedOutcome => {
+				if (parentData.notice) {
+					assertBidNoticeRelatedSourceContract(parentData.notice.header.bidType, section);
+				}
+				return { section, error: null };
+			})
+			.catch((error): BidNoticeRelatedOutcome => ({
+				section: null,
+				error: sectionError(error, '관련 최근공고를 불러오지 못했습니다.')
+			}));
+		return { ...shared, relatedNotices };
 	}
 
 	if (tab === 'purchase-items') {

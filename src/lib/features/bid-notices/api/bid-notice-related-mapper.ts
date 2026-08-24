@@ -1,4 +1,5 @@
 import type { BidType } from '../domain/bid-notice';
+import type { ValueAvailability } from '../domain/bid-notice';
 import type {
 	BidNoticeRelatedItem,
 	BidNoticeRelatedSlice,
@@ -12,6 +13,14 @@ const RELATION_TYPES: BidNoticeRelationType[] = [
 	'ITEM_CLASSIFICATION'
 ];
 const BID_TYPES: BidType[] = ['CONSTRUCTION', 'SERVICE', 'GOODS'];
+const VALUE_AVAILABILITIES: ValueAvailability[] = [
+	'PROVIDED',
+	'NOT_EVALUATED',
+	'SOURCE_NOT_PROVIDED',
+	'NOT_APPLICABLE',
+	'INCOMPLETE_INPUT',
+	'INVALID_SOURCE'
+];
 
 /** Backend Slice를 허용된 카드 필드만 가진 Admin model로 옮기고 순서와 nullable 값을 보존한다. */
 export function mapBidNoticeRelatedSlice(value: unknown): BidNoticeRelatedSlice {
@@ -60,6 +69,7 @@ function mapBidNoticeRelatedItem(
 	const bidClsfcNo = value.bidClsfcNo;
 	const knownClassificationCount = value.knownClassificationCount;
 	const bidType = value.bidType;
+	const projectAmountAvailability = value.projectAmountAvailability;
 	if (!isBidType(bidType)) throw contractError();
 	if (
 		!(bidClsfcNo === null || isCanonicalBidClsfcNo(bidClsfcNo)) ||
@@ -76,9 +86,11 @@ function mapBidNoticeRelatedItem(
 			bidType === 'CONSTRUCTION') ||
 		typeof value.noticeName !== 'string' ||
 		value.noticeName.trim().length === 0 ||
-		!isNullableString(value.orderingRegionName) ||
+		!isNullableString(value.participationRegionDisplayName) ||
 		!isNullableDateTime(value.noticePublishedAt) ||
-		!isNullableEstimatedPrice(value.estimatedPrice)
+		!isValueAvailability(projectAmountAvailability) ||
+		!isNullableProjectAmount(value.projectAmount) ||
+		(projectAmountAvailability === 'PROVIDED') !== (value.projectAmount !== null)
 	) {
 		throw contractError();
 	}
@@ -89,9 +101,10 @@ function mapBidNoticeRelatedItem(
 		knownClassificationCount,
 		noticeName: value.noticeName,
 		bidType,
-		orderingRegionName: value.orderingRegionName,
+		participationRegionDisplayName: value.participationRegionDisplayName,
 		noticePublishedAt: value.noticePublishedAt,
-		estimatedPrice: value.estimatedPrice
+		projectAmount: value.projectAmount,
+		projectAmountAvailability
 	};
 }
 
@@ -127,8 +140,12 @@ function isNullableDateTime(value: unknown): value is string | null {
 	return value === null || (typeof value === 'string' && !Number.isNaN(Date.parse(value)));
 }
 
-function isNullableEstimatedPrice(value: unknown): value is number | null {
+function isNullableProjectAmount(value: unknown): value is number | null {
 	return value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+}
+
+function isValueAvailability(value: unknown): value is ValueAvailability {
+	return VALUE_AVAILABILITIES.includes(value as ValueAvailability);
 }
 
 function contractError(): Error {

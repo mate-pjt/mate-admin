@@ -113,7 +113,23 @@ describe('bid notice detail page loader', () => {
 		expect(api.getBidNoticeBaseAmounts).toHaveBeenCalledWith(expect.any(Function), '88', '2');
 	});
 
-	it('returns overview data after base amounts settle while related notices remain pending', async () => {
+	it('loads only base amounts on overview and never requests recommendations', async () => {
+		const depends = vi.fn();
+
+		const result = await runLoad(
+			'http://localhost/bid-notices/88?tab=overview&bidClsfcNo=2',
+			'GOODS',
+			depends
+		);
+
+		expect(result.baseAmounts).toEqual({ items: [] });
+		expect(api.getBidNoticeBaseAmounts).toHaveBeenCalledWith(expect.any(Function), '88', '2');
+		expect(api.getBidNoticeRelatedNotices).not.toHaveBeenCalled();
+		expect(depends).toHaveBeenCalledWith('app:bid-notice:base-amounts');
+		expect(depends).not.toHaveBeenCalledWith('app:bid-notice:related-notices');
+	});
+
+	it('starts recommendations only on the recommendation tab without blocking page load', async () => {
 		const related = deferred<{
 			relationType: 'DETAILED_ITEM';
 			items: Array<{ bidType: 'GOODS' }>;
@@ -125,15 +141,14 @@ describe('bid notice detail page loader', () => {
 		api.getBidNoticeRelatedNotices.mockReturnValue(related.promise);
 
 		const result = await runLoad(
-			'http://localhost/bid-notices/88?tab=overview&bidClsfcNo=2',
+			'http://localhost/bid-notices/88?tab=recommendations&bidClsfcNo=2',
 			'GOODS',
 			depends
 		);
 
-		expect(result.baseAmounts).toEqual({ items: [] });
-		expect(api.getBidNoticeBaseAmounts).toHaveBeenCalledWith(expect.any(Function), '88', '2');
+		expect(result.tab).toBe('recommendations');
+		expect(api.getBidNoticeBaseAmounts).not.toHaveBeenCalled();
 		expect(api.getBidNoticeRelatedNotices).toHaveBeenCalledWith(expect.any(Function), '88', '2');
-		expect(depends).toHaveBeenCalledWith('app:bid-notice:base-amounts');
 		expect(depends).toHaveBeenCalledWith('app:bid-notice:related-notices');
 
 		let relatedSettled = false;
@@ -154,38 +169,29 @@ describe('bid notice detail page loader', () => {
 		});
 	});
 
-	it('isolates a related notice failure from successful base amounts', async () => {
+	it('isolates a related notice failure inside the recommendation tab', async () => {
 		api.getBidNoticeRelatedNotices.mockRejectedValue(new Error('related unavailable'));
 
-		const result = await runLoad('http://localhost/bid-notices/17?tab=overview', 'CONSTRUCTION');
+		const result = await runLoad(
+			'http://localhost/bid-notices/17?tab=recommendations',
+			'CONSTRUCTION'
+		);
 
-		expect(result.baseAmounts).toEqual({ items: [] });
-		expect(result.baseAmountsError).toBeNull();
+		expect(api.getBidNoticeBaseAmounts).not.toHaveBeenCalled();
 		await expect(result.relatedNotices).resolves.toMatchObject({
 			section: null,
 			error: { title: '관련 최근공고를 불러오지 못했습니다.' }
 		});
 	});
 
-	it('isolates a base amount failure from successful related notices', async () => {
+	it('keeps overview base amount failure independent without requesting recommendations', async () => {
 		api.getBidNoticeBaseAmounts.mockRejectedValue(new Error('base unavailable'));
-		const relatedSection = {
-			relationType: 'ITEM_CLASSIFICATION',
-			items: [{ bidType: 'SERVICE' }],
-			page: 0,
-			size: 3,
-			hasNext: false
-		};
-		api.getBidNoticeRelatedNotices.mockResolvedValue(relatedSection);
 
 		const result = await runLoad('http://localhost/bid-notices/17?tab=overview', 'SERVICE');
 
 		expect(result.baseAmounts).toBeNull();
 		expect(result.baseAmountsError?.title).toBe('기초금액을 불러오지 못했습니다.');
-		await expect(result.relatedNotices).resolves.toEqual({
-			section: relatedSection,
-			error: null
-		});
+		expect(api.getBidNoticeRelatedNotices).not.toHaveBeenCalled();
 	});
 
 	it('turns a target bid type mismatch into only a related section error', async () => {
@@ -197,9 +203,9 @@ describe('bid notice detail page loader', () => {
 			hasNext: false
 		});
 
-		const result = await runLoad('http://localhost/bid-notices/17?tab=overview', 'GOODS');
+		const result = await runLoad('http://localhost/bid-notices/17?tab=recommendations', 'GOODS');
 
-		expect(result.baseAmounts).toEqual({ items: [] });
+		expect(api.getBidNoticeBaseAmounts).not.toHaveBeenCalled();
 		await expect(result.relatedNotices).resolves.toMatchObject({
 			section: null,
 			error: { title: '관련 최근공고를 불러오지 못했습니다.' }

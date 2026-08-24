@@ -2,39 +2,30 @@
 	import { invalidate, invalidateAll } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import { toLoadError, type LoadError } from '$lib/api/load-error';
 	import { hasPermission } from '$lib/features/auth/domain/admin-session';
-	import { getBidNoticeRelatedNotices } from '$lib/features/bid-notices/api/bid-notice-related-api';
 	import {
 		bidNoticeStatusLabel,
 		bidTypeLabel,
 		isPurchaseItemCollectionTarget
 	} from '$lib/features/bid-notices/domain/bid-notice-labels';
 	import { bidNoticeDisplayName } from '$lib/features/bid-notices/domain/bid-notice-classification';
-	import type { BidNoticeDetail } from '$lib/features/bid-notices/domain/bid-notice';
-	import {
-		assertBidNoticeRelatedSourceContract,
-		type BidNoticeRelatedSlice
-	} from '$lib/features/bid-notices/domain/bid-notice-related';
 	import BidNoticeAttachments from '$lib/features/bid-notices/ui/BidNoticeAttachments.svelte';
 	import BidNoticeBidResults from '$lib/features/bid-notices/ui/BidNoticeBidResults.svelte';
 	import BidNoticeOperations from '$lib/features/bid-notices/ui/BidNoticeOperations.svelte';
 	import BidNoticeOverview from '$lib/features/bid-notices/ui/BidNoticeOverview.svelte';
 	import BidNoticePurchaseItems from '$lib/features/bid-notices/ui/BidNoticePurchaseItems.svelte';
+	import BidNoticeRelatedNotices from '$lib/features/bid-notices/ui/BidNoticeRelatedNotices.svelte';
 	import BidNoticeClassificationNavigation from '$lib/features/bid-notices/ui/BidNoticeClassificationNavigation.svelte';
-	import {
-		isCurrentBidNoticeRelatedRetry,
-		type BidNoticeRelatedRetryIdentity
-	} from '$lib/features/bid-notices/ui/BidNoticeRelatedNotices.retry';
 	import PageHeader from '$lib/ui/page-header/PageHeader.svelte';
 	import PageState from '$lib/ui/page-state/PageState.svelte';
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
-	import type { BidNoticeDetailTab, BidNoticeRelatedOutcome } from './+page';
+	import type { BidNoticeDetailTab } from './+page';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const tabs = $derived<Array<{ value: BidNoticeDetailTab; label: string }>>([
 		{ value: 'overview', label: '공고 정보' },
+		{ value: 'recommendations', label: '추천' },
 		...(data.notice && isPurchaseItemCollectionTarget(data.notice.header.bidType)
 			? [{ value: 'purchase-items' as const, label: '구매품목' }]
 			: []),
@@ -77,26 +68,7 @@
 	const contextKey = $derived(
 		`${data.notice?.id ?? ''}:${data.notice?.classificationContext.selectedBidClsfcNo ?? 'ALL'}:${data.management?.revision ?? ''}`
 	);
-	const relatedContextKey = $derived(
-		`${data.notice?.id ?? ''}:${data.notice?.classificationContext.selectedBidClsfcNo ?? 'ALL'}`
-	);
 	const canOperate = $derived(hasPermission(data.adminSession, 'BID_NOTICE_OPERATE'));
-	type RelatedRetryState = BidNoticeRelatedRetryIdentity & {
-		loading: boolean;
-		outcome: BidNoticeRelatedOutcome | null;
-	};
-	let relatedRequestVersion = 0;
-	let relatedRetryState = $state<RelatedRetryState | null>(null);
-	const activeRelatedRetry = $derived(
-		relatedRetryState &&
-			isCurrentBidNoticeRelatedRetry(relatedRetryState, {
-				contextKey: relatedContextKey,
-				requestVersion: relatedRequestVersion,
-				originalLoadOperation: data.relatedNotices
-			})
-			? relatedRetryState
-			: null
-	);
 
 	/** 탭 이동은 실제 분류와 목록 복귀 위치를 유지하고 이전 탭의 modal·pagination만 버린다. */
 	function tabHref(tab: BidNoticeDetailTab): string {
@@ -127,73 +99,14 @@
 	async function retrySection(section: 'base-amounts' | 'attachments') {
 		await invalidate(`app:bid-notice:${section}`);
 	}
-
-	/** 관련공고만 다시 요청하고 늦게 끝난 이전 공고·분류 응답은 현재 화면 state에 반영하지 않는다. */
-	async function retryRelatedNotices(): Promise<void> {
-		const notice = data.notice;
-		const operation = data.relatedNotices;
-		if (!notice || !operation) return;
-		const retryIdentity: BidNoticeRelatedRetryIdentity = {
-			contextKey: relatedContextKey,
-			requestVersion: ++relatedRequestVersion,
-			originalLoadOperation: operation
-		};
-		relatedRetryState = {
-			...retryIdentity,
-			loading: true,
-			outcome: null
-		};
-		let outcome: BidNoticeRelatedOutcome;
-		try {
-			const section = await getBidNoticeRelatedNotices(
-				fetch,
-				notice.id,
-				notice.classificationContext.selectedBidClsfcNo
-			);
-			assertBidNoticeRelatedSourceContract(notice.header.bidType, section);
-			outcome = { section, error: null };
-		} catch (error) {
-			outcome = {
-				section: null,
-				error: {
-					...toLoadError(error),
-					title: '관련 최근공고를 불러오지 못했습니다.'
-				}
-			};
-		}
-		if (
-			!isCurrentBidNoticeRelatedRetry(retryIdentity, {
-				contextKey: relatedContextKey,
-				requestVersion: relatedRequestVersion,
-				originalLoadOperation: data.relatedNotices
-			})
-		) {
-			return;
-		}
-		relatedRetryState = {
-			...retryIdentity,
-			loading: false,
-			outcome
-		};
-	}
 </script>
 
-{#snippet overview(
-	notice: BidNoticeDetail,
-	relatedNotices: BidNoticeRelatedSlice | null,
-	relatedNoticesError: LoadError | null,
-	relatedNoticesLoading: boolean
-)}
+{#snippet overview()}
 	<BidNoticeOverview
-		{notice}
+		notice={data.notice!}
 		baseAmounts={data.baseAmounts}
 		baseAmountsError={data.baseAmountsError}
 		onbaseretry={() => retrySection('base-amounts')}
-		{relatedNotices}
-		{relatedNoticesError}
-		{relatedNoticesLoading}
-		listHref={data.listHref}
-		onrelatedretry={retryRelatedNotices}
 	/>
 {/snippet}
 
@@ -258,21 +171,34 @@
 			description="선택한 항목의 최신 정보를 확인하고 있습니다."
 		/>
 	{:else if visibleTab === 'overview'}
+		{@render overview()}
+	{:else if visibleTab === 'recommendations'}
 		{#if data.relatedNotices}
 			{#await data.relatedNotices}
-				{@render overview(notice, null, null, true)}
+				<BidNoticeRelatedNotices
+					section={null}
+					loadError={null}
+					loading={true}
+					listHref={data.listHref}
+					onretry={() => invalidate('app:bid-notice:related-notices')}
+				/>
 			{:then relatedOutcome}
-				{@render overview(
-					notice,
-					activeRelatedRetry
-						? (activeRelatedRetry.outcome?.section ?? null)
-						: relatedOutcome.section,
-					activeRelatedRetry ? (activeRelatedRetry.outcome?.error ?? null) : relatedOutcome.error,
-					activeRelatedRetry?.loading ?? false
-				)}
+				<BidNoticeRelatedNotices
+					section={relatedOutcome.section}
+					loadError={relatedOutcome.error}
+					loading={false}
+					listHref={data.listHref}
+					onretry={() => invalidate('app:bid-notice:related-notices')}
+				/>
 			{/await}
 		{:else}
-			{@render overview(notice, null, null, false)}
+			<BidNoticeRelatedNotices
+				section={null}
+				loadError={null}
+				loading={false}
+				listHref={data.listHref}
+				onretry={() => invalidate('app:bid-notice:related-notices')}
+			/>
 		{/if}
 	{:else if visibleTab === 'purchase-items'}
 		<BidNoticePurchaseItems

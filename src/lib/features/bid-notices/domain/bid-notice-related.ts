@@ -1,4 +1,4 @@
-import type { BidType } from './bid-notice';
+import type { BidType, ValueAvailability } from './bid-notice';
 
 export type BidNoticeRelationType = 'INDUSTRY' | 'DETAILED_ITEM' | 'ITEM_CLASSIFICATION';
 
@@ -8,9 +8,10 @@ export interface BidNoticeRelatedItem {
 	knownClassificationCount: number;
 	noticeName: string;
 	bidType: BidType;
-	orderingRegionName: string | null;
+	participationRegionDisplayName: string | null;
 	noticePublishedAt: string | null;
-	estimatedPrice: number | null;
+	projectAmount: number | null;
+	projectAmountAvailability: ValueAvailability;
 }
 
 export interface BidNoticeRelatedSlice {
