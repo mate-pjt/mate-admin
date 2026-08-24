@@ -14,6 +14,7 @@
 	import BidNoticeOperations from '$lib/features/bid-notices/ui/BidNoticeOperations.svelte';
 	import BidNoticeOverview from '$lib/features/bid-notices/ui/BidNoticeOverview.svelte';
 	import BidNoticePurchaseItems from '$lib/features/bid-notices/ui/BidNoticePurchaseItems.svelte';
+	import BidNoticeRelatedNotices from '$lib/features/bid-notices/ui/BidNoticeRelatedNotices.svelte';
 	import BidNoticeClassificationNavigation from '$lib/features/bid-notices/ui/BidNoticeClassificationNavigation.svelte';
 	import PageHeader from '$lib/ui/page-header/PageHeader.svelte';
 	import PageState from '$lib/ui/page-state/PageState.svelte';
@@ -24,6 +25,7 @@
 	let { data }: PageProps = $props();
 	const tabs = $derived<Array<{ value: BidNoticeDetailTab; label: string }>>([
 		{ value: 'overview', label: '공고 정보' },
+		{ value: 'recommendations', label: '추천' },
 		...(data.notice && isPurchaseItemCollectionTarget(data.notice.header.bidType)
 			? [{ value: 'purchase-items' as const, label: '구매품목' }]
 			: []),
@@ -99,6 +101,15 @@
 	}
 </script>
 
+{#snippet overview()}
+	<BidNoticeOverview
+		notice={data.notice!}
+		baseAmounts={data.baseAmounts}
+		baseAmountsError={data.baseAmountsError}
+		onbaseretry={() => retrySection('base-amounts')}
+	/>
+{/snippet}
+
 {#if data.loadError}
 	<PageHeader eyebrow="데이터 조회" title="공고 상세" />
 	<PageState
@@ -160,12 +171,35 @@
 			description="선택한 항목의 최신 정보를 확인하고 있습니다."
 		/>
 	{:else if visibleTab === 'overview'}
-		<BidNoticeOverview
-			{notice}
-			baseAmounts={data.baseAmounts}
-			baseAmountsError={data.baseAmountsError}
-			onbaseretry={() => retrySection('base-amounts')}
-		/>
+		{@render overview()}
+	{:else if visibleTab === 'recommendations'}
+		{#if data.relatedNotices}
+			{#await data.relatedNotices}
+				<BidNoticeRelatedNotices
+					section={null}
+					loadError={null}
+					loading={true}
+					listHref={data.listHref}
+					onretry={() => invalidate('app:bid-notice:related-notices')}
+				/>
+			{:then relatedOutcome}
+				<BidNoticeRelatedNotices
+					section={relatedOutcome.section}
+					loadError={relatedOutcome.error}
+					loading={false}
+					listHref={data.listHref}
+					onretry={() => invalidate('app:bid-notice:related-notices')}
+				/>
+			{/await}
+		{:else}
+			<BidNoticeRelatedNotices
+				section={null}
+				loadError={null}
+				loading={false}
+				listHref={data.listHref}
+				onretry={() => invalidate('app:bid-notice:related-notices')}
+			/>
+		{/if}
 	{:else if visibleTab === 'purchase-items'}
 		<BidNoticePurchaseItems
 			section={data.purchaseItems}

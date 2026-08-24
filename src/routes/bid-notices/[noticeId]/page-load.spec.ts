@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
 	getBidNoticeAttachments: vi.fn(),
 	getBidNoticeBaseAmounts: vi.fn(),
 	getBidNoticePurchaseItems: vi.fn(),
+	getBidNoticeRelatedNotices: vi.fn(),
 	getBidNoticeResults: vi.fn(),
 	getBidResultParticipants: vi.fn()
 }));
@@ -27,6 +28,9 @@ vi.mock('$lib/features/bid-notices/api/bid-notice-base-amount-api', () => ({
 vi.mock('$lib/features/bid-notices/api/bid-notice-purchase-item-api', () => ({
 	getBidNoticePurchaseItems: api.getBidNoticePurchaseItems
 }));
+vi.mock('$lib/features/bid-notices/api/bid-notice-related-api', () => ({
+	getBidNoticeRelatedNotices: api.getBidNoticeRelatedNotices
+}));
 vi.mock('$lib/features/bid-notices/api/bid-notice-result-api', () => ({
 	getBidNoticeResults: api.getBidNoticeResults,
 	getBidResultParticipants: api.getBidResultParticipants
@@ -36,6 +40,12 @@ import { load } from './+page';
 
 interface DetailLoadResult {
 	tab: string;
+	baseAmounts: unknown;
+	baseAmountsError: LoadError | null;
+	relatedNotices: Promise<{
+		section: unknown;
+		error: LoadError | null;
+	}> | null;
 	purchaseItems: unknown;
 	quality: unknown;
 	qualityError: LoadError | null;
@@ -46,6 +56,14 @@ interface DetailLoadResult {
 describe('bid notice detail page loader', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		api.getBidNoticeBaseAmounts.mockResolvedValue({ items: [] });
+		api.getBidNoticeRelatedNotices.mockResolvedValue({
+			relationType: null,
+			items: [],
+			page: 0,
+			size: 3,
+			hasNext: false
+		});
 	});
 
 	it.each(['CONSTRUCTION'] as const)(
@@ -95,6 +113,105 @@ describe('bid notice detail page loader', () => {
 		expect(api.getBidNoticeBaseAmounts).toHaveBeenCalledWith(expect.any(Function), '88', '2');
 	});
 
+	it('loads only base amounts on overview and never requests recommendations', async () => {
+		const depends = vi.fn();
+
+		const result = await runLoad(
+			'http://localhost/bid-notices/88?tab=overview&bidClsfcNo=2',
+			'GOODS',
+			depends
+		);
+
+		expect(result.baseAmounts).toEqual({ items: [] });
+		expect(api.getBidNoticeBaseAmounts).toHaveBeenCalledWith(expect.any(Function), '88', '2');
+		expect(api.getBidNoticeRelatedNotices).not.toHaveBeenCalled();
+		expect(depends).toHaveBeenCalledWith('app:bid-notice:base-amounts');
+		expect(depends).not.toHaveBeenCalledWith('app:bid-notice:related-notices');
+	});
+
+	it('starts recommendations only on the recommendation tab without blocking page load', async () => {
+		const related = deferred<{
+			relationType: 'DETAILED_ITEM';
+			items: Array<{ bidType: 'GOODS' }>;
+			page: number;
+			size: number;
+			hasNext: boolean;
+		}>();
+		const depends = vi.fn();
+		api.getBidNoticeRelatedNotices.mockReturnValue(related.promise);
+
+		const result = await runLoad(
+			'http://localhost/bid-notices/88?tab=recommendations&bidClsfcNo=2',
+			'GOODS',
+			depends
+		);
+
+		expect(result.tab).toBe('recommendations');
+		expect(api.getBidNoticeBaseAmounts).not.toHaveBeenCalled();
+		expect(api.getBidNoticeRelatedNotices).toHaveBeenCalledWith(expect.any(Function), '88', '2');
+		expect(depends).toHaveBeenCalledWith('app:bid-notice:related-notices');
+
+		let relatedSettled = false;
+		void result.relatedNotices?.then(() => (relatedSettled = true));
+		await Promise.resolve();
+		expect(relatedSettled).toBe(false);
+
+		related.resolve({
+			relationType: 'DETAILED_ITEM',
+			items: [{ bidType: 'GOODS' }],
+			page: 0,
+			size: 3,
+			hasNext: false
+		});
+		await expect(result.relatedNotices).resolves.toMatchObject({
+			section: { relationType: 'DETAILED_ITEM', items: [{ bidType: 'GOODS' }] },
+			error: null
+		});
+	});
+
+	it('isolates a related notice failure inside the recommendation tab', async () => {
+		api.getBidNoticeRelatedNotices.mockRejectedValue(new Error('related unavailable'));
+
+		const result = await runLoad(
+			'http://localhost/bid-notices/17?tab=recommendations',
+			'CONSTRUCTION'
+		);
+
+		expect(api.getBidNoticeBaseAmounts).not.toHaveBeenCalled();
+		await expect(result.relatedNotices).resolves.toMatchObject({
+			section: null,
+			error: { title: '관련 최근공고를 불러오지 못했습니다.' }
+		});
+	});
+
+	it('keeps overview base amount failure independent without requesting recommendations', async () => {
+		api.getBidNoticeBaseAmounts.mockRejectedValue(new Error('base unavailable'));
+
+		const result = await runLoad('http://localhost/bid-notices/17?tab=overview', 'SERVICE');
+
+		expect(result.baseAmounts).toBeNull();
+		expect(result.baseAmountsError?.title).toBe('기초금액을 불러오지 못했습니다.');
+		expect(api.getBidNoticeRelatedNotices).not.toHaveBeenCalled();
+	});
+
+	it('turns a target bid type mismatch into only a related section error', async () => {
+		api.getBidNoticeRelatedNotices.mockResolvedValue({
+			relationType: 'DETAILED_ITEM',
+			items: [{ bidType: 'SERVICE' }],
+			page: 0,
+			size: 3,
+			hasNext: false
+		});
+
+		const result = await runLoad('http://localhost/bid-notices/17?tab=recommendations', 'GOODS');
+
+		expect(api.getBidNoticeBaseAmounts).not.toHaveBeenCalled();
+		await expect(result.relatedNotices).resolves.toMatchObject({
+			section: null,
+			error: { title: '관련 최근공고를 불러오지 못했습니다.' }
+		});
+	});
+
 	it('keeps successful operations sections when one independent request fails', async () => {
 		const traces = {
 			items: [],
@@ -125,6 +242,7 @@ describe('bid notice detail page loader', () => {
 		expect(result.qualityError?.title).toBe('품질 이슈를 불러오지 못했습니다.');
 		expect(result.sourceTraces).toBe(traces);
 		expect(result.auditEvents).toBe(audits);
+		expect(api.getBidNoticeRelatedNotices).not.toHaveBeenCalled();
 	});
 
 	it('does not send participant requests until a result is explicitly selected', async () => {
@@ -252,7 +370,11 @@ describe('bid notice detail page loader', () => {
 	});
 });
 
-async function runLoad(url: string, bidType: 'CONSTRUCTION' | 'SERVICE' | 'GOODS') {
+async function runLoad(
+	url: string,
+	bidType: 'CONSTRUCTION' | 'SERVICE' | 'GOODS',
+	depends = vi.fn()
+) {
 	const parsedUrl = new URL(url);
 	const modalQuery = parseBidResultModalQuery(parsedUrl.searchParams);
 	const requestedBidClsfcNo = modalQuery.modalOpen
@@ -260,7 +382,7 @@ async function runLoad(url: string, bidType: 'CONSTRUCTION' | 'SERVICE' | 'GOODS
 		: parsedUrl.searchParams.get('bidClsfcNo');
 	return (await load({
 		fetch: vi.fn(),
-		depends: vi.fn(),
+		depends,
 		params: { noticeId: new URL(url).pathname.split('/').at(-1) ?? '' },
 		url: new URL(url),
 		parent: async () => ({
@@ -276,4 +398,14 @@ async function runLoad(url: string, bidType: 'CONSTRUCTION' | 'SERVICE' | 'GOODS
 			}
 		})
 	} as never)) as DetailLoadResult;
+}
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (reason?: unknown) => void;
+	const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+		resolve = resolvePromise;
+		reject = rejectPromise;
+	});
+	return { promise, resolve, reject };
 }
