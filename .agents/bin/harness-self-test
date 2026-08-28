@@ -40,6 +40,12 @@ expect_file_contains "$AGREEMENTS" "실제 사용자 입력·Backend 사실, 핵
 expect_file_contains "$AGREEMENTS" "검증 결과와 남은 위험"
 expect_file_contains "$AGREEMENTS" "5분 안에 읽을 수 있는 한 화면"
 expect_file_contains "$AGREEMENTS" "하네스-only 변경이면 dependency 설치 없이 harness self-test만 실행"
+expect_file_contains "$AGREEMENTS" "goal"
+expect_file_contains "$AGREEMENTS" "실제 Linear"
+expect_file_contains "$AGREEMENTS" "git diff --name-only"
+expect_file_contains "$AGREEMENTS" "scope_violation"
+expect_file_not_contains "$AGREEMENTS" "human_intervention_count"
+expect_file_not_contains "$AGREEMENTS" "time_to_pass"
 expect_file_contains "$AGREEMENTS" ".agents/skills/implementation-self-audit/SKILL.md"
 expect_file_contains "$AGREEMENTS" 'PASS`, `FAIL`, `N/A + 근거'
 expect_file_contains "$AGREEMENTS" "역할 중심의 한국어 JSDoc 또는 이유 주석"
