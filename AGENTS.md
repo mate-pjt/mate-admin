@@ -25,8 +25,11 @@
 - review는 언어·프레임워크, 아키텍처·인프라·책임, 도메인·보안, 검증 무결성을 확인하고 `path:line` finding을 남긴다.
 - inspect는 PR 직전 전체 local QC를 한 번 실행한다.
 - inspect는 `git diff --name-only`의 실제 변경 경로를 Linear `allowed_files`와 대조한다. 범위 밖 파일은 `scope_violation`으로 실패시키고, 없으면 `scope_violation: 0`을 기록한다.
-- inspect는 최종 diff로 Wiki Update Check를 한 번 수행한다. 업무 의미·불변식은 `Domain`, process 흐름·상태·복구는 `Runtime`, 외부 계약은 `API`, 장기 module·의존 경계는 `Architecture`, 선택 이유는 `ADR`, 반복 결함은 `Lesson`, 결정 전 외부 조사는 `Research`로 분류한다.
-  - `UPDATE_REQUIRED: 대상 또는 답할 질문`이나 `NOT_REQUIRED: 근거`로 기록한다. 갱신은 별도 Linear slice로 넘기고 현재 상태·담당자·일회성 검증 기록은 장기 문서에 넣지 않는다.
+- inspect는 최종 diff의 Wiki Update Check를 한 번 수행한다.
+  - `../mate-docs/llms.md` → `../mate-docs/docs/engineering/documentation.md` → 관련 기존 문서 1~2개 순서로 읽고, 전체 문서를 순회하지 않는다.
+  - 중앙 가이드의 판정식과 세 가지 증명 질문을 적용하며 기본 판정은 `NOT_REQUIRED`다.
+  - 가이드의 `UPDATE_REQUIRED` 또는 `NOT_REQUIRED` 근거 형식으로 결과를 남긴다. 현재 issue·PR 상태, 구현 순서·담당자와 일회성 validation evidence는 장기 문서에 넣지 않는다.
+  - final QC 통과 뒤 `UPDATE_REQUIRED`이면 고른 기존 문서를 바로 갱신하고, 기존 문서로 답할 수 없을 때만 새 문서를 만든다. 별도 Docs Linear issue를 만들거나 Admin PR에 문서를 섞지 않고 현재 issue를 근거로 `mate-docs`의 별도 commit과 PR로 전달한다. `mate-docs`가 다른 작업으로 변경 중이면 덮어쓰지 않고 갱신만 보류한다.
 - inspect는 PR 본문과 별도로 최종 diff 기준의 `개발자 인수 요약`을 사용자에게 제공한다.
   - `핵심 비즈니스·도메인 규칙`: 기능 결과를 한 줄로 먼저 말하고 중요한 판단과 불변식 2~4개를 사용자·도메인 의미부터 설명한다. 해당 규칙이 없는 harness·infrastructure 변경은 핵심 운영 계약으로 대체한다.
   - `실제 동작 흐름`: 정상 경로를 4~7단계로 연결한다. 각 단계는 실제 사용자 입력·URL·Backend 응답, 그 값으로 수행한 계약 검증·상태 판단·표시 변환, 다음 단계나 화면에 넘긴 결과를 설명한다. `route → API → mapper → component` 같은 구성요소 이름만 나열하지 않으며, 이해에 필요한 중요한 실패·재시도 경로만 한 갈래 덧붙인다.
@@ -41,7 +44,7 @@
 
 - 변경은 Linear child의 `allowed_files`와 feature-first 경계 안에서 구성한다.
 - Mate workspace의 다른 repository는 API·DTO·데이터 흐름 확인에 필요한 파일만 cross-repo read-only로 참조할 수 있다.
-- 파일 수정·생성·삭제·포맷은 현재 repository/worktree의 승인된 범위에서만 수행하고, cross-repo 변경은 해당 repository의 별도 Linear slice로 분리한다.
+- 파일 수정·생성·삭제·포맷은 현재 repository/worktree의 승인된 범위에서만 수행하고, 제품 cross-repo 변경은 해당 repository의 별도 Linear slice로 분리한다. 단, inspect가 `UPDATE_REQUIRED`로 판정하고 final QC가 통과한 장기 문서는 현재 issue를 근거로 `../mate-docs/llms.md` 또는 `../mate-docs/docs/**`만 직접 갱신하며, 문서 commit과 PR은 `mate-docs`에 분리한다.
 - 연동 검증에 필요한 로컬 의존 서비스는 해당 repository의 공식 launcher로 실행할 수 있다. Backend는 `.agents/bin/dev-server`를 사용하며, launcher가 만드는 build artifact와 local 개발 DB 변경만 실행 부수효과로 허용한다.
 - 참조 repository에서 임의 build·test·dependency 설치·format 명령은 실행하지 않는다. 기존 로컬 서비스를 우선 사용하고, 현재 작업이 직접 시작한 process만 종료하며 사용자가 시작한 process는 종료하지 않는다.
 - 현재 child 밖의 사용자 변경을 되돌리거나 삭제하거나 일괄 포맷하지 않는다.
