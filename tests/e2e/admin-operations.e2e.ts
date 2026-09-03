@@ -143,7 +143,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 			});
 			return;
 		}
-		if (url.pathname.endsWith('/bid-notices/7')) {
+		if (url.pathname === '/api/v1/admin/bid-notices/7') {
 			await route.fulfill({
 				json: {
 					isSuccess: true,
@@ -1081,7 +1081,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 			});
 			return;
 		}
-		if (url.pathname === '/api/v1/bid-notices/45') {
+		if (url.pathname === '/api/v1/admin/bid-notices/45') {
 			await route.fulfill({
 				json: {
 					isSuccess: true,
@@ -1493,7 +1493,7 @@ test('renders every joint-supply state and service availability on mobile', asyn
 			});
 			return;
 		}
-		if (pathname === '/api/v1/bid-notices/88') {
+		if (pathname === '/api/v1/admin/bid-notices/88') {
 			await route.fulfill({
 				json: {
 					isSuccess: true,

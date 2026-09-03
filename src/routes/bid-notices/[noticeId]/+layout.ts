@@ -1,6 +1,8 @@
 import { toLoadError } from '$lib/api/load-error';
-import { getBidNoticeManagement } from '$lib/features/bid-notices/api/admin-bid-notice-api';
-import { getBidNotice } from '$lib/features/bid-notices/api/bid-notice-api';
+import {
+	getAdminBidNotice,
+	getBidNoticeManagement
+} from '$lib/features/bid-notices/api/admin-bid-notice-api';
 import { parseBidResultModalQuery } from '$lib/features/bid-notices/domain/bid-notice-classification';
 import type { LayoutLoad } from './$types';
 
@@ -10,7 +12,7 @@ export const load: LayoutLoad = async ({ fetch, params, url, depends }) => {
 	const modalQuery = parseBidResultModalQuery(url.searchParams);
 	const bidClsfcNo = modalQuery.modalOpen ? null : url.searchParams.get('bidClsfcNo');
 	const [noticeResult, managementResult] = await Promise.allSettled([
-		getBidNotice(fetch, params.noticeId, bidClsfcNo),
+		getAdminBidNotice(fetch, params.noticeId, bidClsfcNo),
 		getBidNoticeManagement(fetch, params.noticeId)
 	]);
 
