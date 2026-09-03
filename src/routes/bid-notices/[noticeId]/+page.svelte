@@ -39,7 +39,7 @@
 			: null
 	);
 	const visibleTab = $derived(pendingTab ?? data.tab);
-	/** 같은 분류 모달의 회차만 바꿀 때는 기존 dialog를 유지해 focus와 화면 문맥이 끊기지 않게 한다. */
+	/** 같은 분류의 개찰 회차만 바꿀 때는 열린 창을 유지해 키보드 위치와 화면 흐름이 끊기지 않게 한다. */
 	const staysInSameResultModal = $derived(
 		Boolean(
 			page.url.searchParams.get('bidResultId') &&
@@ -49,7 +49,7 @@
 			navigating.to.url.searchParams.get('bidClsfcNo') === page.url.searchParams.get('bidClsfcNo')
 		)
 	);
-	/** 같은 route에서 tab·분류·모달 identity가 바뀌는 동안 이전 문맥의 section을 새 화면처럼 보여주지 않는다. */
+	/** 탭이나 분류가 바뀌는 동안 이전 선택의 내용을 새 화면 내용처럼 보여주지 않는다. */
 	const navigationContextChanged = $derived(
 		Boolean(
 			navigating.to?.url.pathname === page.url.pathname &&
@@ -64,13 +64,13 @@
 	const tabLoading = $derived(
 		Boolean(pendingTab && pendingTab !== data.tab) || navigationContextChanged
 	);
-	/** 분류를 바꾸면 재수집 confirmation과 접수 결과가 이전 하위 공고에서 이어지지 않게 문맥을 구분한다. */
+	/** 분류를 바꾸면 이전 분류에서 열었던 재수집 확인과 접수 결과가 따라오지 않게 구분한다. */
 	const contextKey = $derived(
 		`${data.notice?.id ?? ''}:${data.notice?.classificationContext.selectedBidClsfcNo ?? 'ALL'}:${data.management?.revision ?? ''}`
 	);
 	const canOperate = $derived(hasPermission(data.adminSession, 'BID_NOTICE_OPERATE'));
 
-	/** 탭 이동은 실제 분류와 목록 복귀 위치를 유지하고 이전 탭의 modal·pagination만 버린다. */
+	/** 탭을 옮길 때 선택한 분류와 목록 복귀 위치는 유지하고, 이전 탭에서만 쓰던 창과 페이지 값은 지운다. */
 	function tabHref(tab: BidNoticeDetailTab): string {
 		const params = new SvelteURLSearchParams(page.url.searchParams);
 		params.set('tab', tab);
@@ -95,7 +95,7 @@
 		);
 	}
 
-	/** section retry가 다른 성공 section을 다시 가리지 않도록 load의 개별 dependency만 무효화한다. */
+	/** 한 영역을 다시 불러올 때 이미 정상 표시된 다른 영역은 그대로 둔다. */
 	async function retrySection(section: 'base-amounts' | 'attachments') {
 		await invalidate(`app:bid-notice:${section}`);
 	}
@@ -130,7 +130,7 @@
 		description={`${bidTypeLabel(notice.header.bidType)} 공고`}
 	>
 		{#snippet actions()}
-			<!-- listHref is validated by the page loader. -->
+			<!-- 목록으로 돌아갈 주소는 화면을 불러올 때 현재 사이트의 공고 목록 주소인지 확인한다. -->
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a class="button" href={data.listHref}>목록으로</a>
 			{#if notice.header.noticeUrl}<a
@@ -152,10 +152,18 @@
 					.bidNtceOrd}</strong
 			>
 		</div>
-		<StatusBadge
-			label={bidNoticeStatusLabel(notice.header.status)}
-			tone={notice.header.status === 'CANCELLED' ? 'danger' : 'success'}
-		/>
+		<div class="status-badges">
+			{#if data.management}
+				<StatusBadge
+					label={data.management.userPublished ? '사용자 공개됨' : '사용자 공개 전'}
+					tone={data.management.userPublished ? 'success' : 'warning'}
+				/>
+			{/if}
+			<StatusBadge
+				label={bidNoticeStatusLabel(notice.header.status)}
+				tone={notice.header.status === 'CANCELLED' ? 'danger' : 'success'}
+			/>
+		</div>
 	</div>
 
 	<nav class="detail-tabs" aria-label="공고 상세 메뉴">
@@ -283,6 +291,12 @@
 	.status-row span,
 	.status-row strong {
 		display: block;
+	}
+	.status-badges {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 8px;
 	}
 	.status-row span {
 		color: var(--muted);

@@ -184,6 +184,7 @@ describe('bid notice operational labels', () => {
 			lastEnrichedAt: null,
 			updatedAt: '2026-08-16T10:00:00+09:00',
 			revision: '1:1',
+			userPublished: true,
 			exclusionStatus: 'INCLUDED',
 			availableActions: []
 		} satisfies AdminBidNoticeListManagementSummary;
@@ -241,6 +242,7 @@ describe('bid notice operational labels', () => {
 			lastEnrichedAt: null,
 			updatedAt: '2026-08-16T10:00:00+09:00',
 			revision: '2:1',
+			userPublished: false,
 			exclusionStatus: 'INCLUDED',
 			availableActions: []
 		} satisfies AdminBidNoticeListManagementSummary;
