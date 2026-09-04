@@ -91,6 +91,16 @@
 	{:else if summary}
 		<dl>
 			<div>
+				<dt>사용자 공개</dt>
+				<dd>
+					<StatusBadge
+						label={summary.userPublished ? '공개됨' : '공개 전'}
+						tone={summary.userPublished ? 'success' : 'warning'}
+						compact
+					/>
+				</dd>
+			</div>
+			<div>
 				<dt>품질 이슈</dt>
 				<dd>{summary.qualityIssueCount}건</dd>
 			</div>

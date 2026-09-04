@@ -1,16 +1,18 @@
 import { toLoadError } from '$lib/api/load-error';
-import { getBidNoticeManagement } from '$lib/features/bid-notices/api/admin-bid-notice-api';
-import { getBidNotice } from '$lib/features/bid-notices/api/bid-notice-api';
+import {
+	getAdminBidNotice,
+	getBidNoticeManagement
+} from '$lib/features/bid-notices/api/admin-bid-notice-api';
 import { parseBidResultModalQuery } from '$lib/features/bid-notices/domain/bid-notice-classification';
 import type { LayoutLoad } from './$types';
 
-/** URL의 분류 identity를 상세 API에 전달하고 Backend가 확인한 선택 분류를 하위 화면의 기준으로 삼는다. */
+/** 주소에서 선택한 분류로 공고를 조회하고, 서버가 확인해 돌려준 분류를 모든 상세 탭의 기준으로 삼는다. */
 export const load: LayoutLoad = async ({ fetch, params, url, depends }) => {
 	depends('app:bid-notice:detail');
 	const modalQuery = parseBidResultModalQuery(url.searchParams);
 	const bidClsfcNo = modalQuery.modalOpen ? null : url.searchParams.get('bidClsfcNo');
 	const [noticeResult, managementResult] = await Promise.allSettled([
-		getBidNotice(fetch, params.noticeId, bidClsfcNo),
+		getAdminBidNotice(fetch, params.noticeId, bidClsfcNo),
 		getBidNoticeManagement(fetch, params.noticeId)
 	]);
 

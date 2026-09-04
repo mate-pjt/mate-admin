@@ -48,7 +48,7 @@
 	} | null>(null);
 	let dismissedStatusHelp = $state<string | null>(null);
 
-	/** 분류 identity와 현재 목록 URL을 상세 이동 query에 함께 보존한다. */
+	/** 상세 화면에서 같은 분류를 열고 다시 현재 목록 조건으로 돌아올 수 있는 주소를 만든다. */
 	function detailHref(item: AdminBidNoticeSummary): string {
 		const listHref = `${resolve('/bid-notices')}${currentSearch}`;
 		const detailParams = new SvelteURLSearchParams();
@@ -57,7 +57,7 @@
 		return `${resolve(`/bid-notices/${item.notice.id}`)}?${detailParams.toString()}`;
 	}
 
-	/** 같은 공고의 분류 행별 popover interaction state가 충돌하지 않게 전환한다. */
+	/** 같은 공고에 분류가 여러 개여도 선택한 행의 품질 문제만 열거나 닫는다. */
 	function toggleQualityIssues(event: MouseEvent, item: AdminBidNoticeSummary): void {
 		event.stopPropagation();
 		if (qualityPopover?.rowKey === item.row.key) {
@@ -72,14 +72,14 @@
 		};
 	}
 
-	/** focus를 강제로 이동하지 않고 Escape로 현재 행의 상태 설명만 닫는다. */
+	/** 키보드 사용자가 Escape를 누르면 현재 행의 상태 설명만 닫는다. */
 	function dismissStatusTooltip(event: KeyboardEvent, rowKey: string): void {
 		if (event.key !== 'Escape') return;
 		dismissedStatusHelp = rowKey;
 		event.stopPropagation();
 	}
 
-	/** 실제 분류가 둘 이상인 펼쳐진 행에만 Backend identity suffix를 붙인다. */
+	/** 분류가 여러 개인 공고만 제목 뒤에 해당 분류 번호를 붙인다. */
 	function rowTitle(item: AdminBidNoticeSummary): string {
 		return bidNoticeDisplayName(
 			item.notice.noticeName,
@@ -102,7 +102,7 @@
 	};
 </script>
 
-<!-- 링크 helper 내부에서 SvelteKit resolve()로 경로를 생성한다. -->
+<!-- 상세 주소는 위 함수에서 애플리케이션의 기준 경로를 반영해 만든다. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <div class="table-region" role="region" aria-label="공고 목록">
 	<table>
@@ -111,6 +111,7 @@
 			<tr>
 				<th scope="col">공고</th>
 				<th scope="col">상태</th>
+				<th scope="col">사용자 공개</th>
 				<th scope="col">업종</th>
 				<th scope="col">발주처·지역</th>
 				<th scope="col">금액</th>
@@ -166,6 +167,13 @@
 								tone={notice.status === 'REBID' ? 'warning' : 'success'}
 							/>
 						{/if}
+					</td>
+					<td data-label="사용자 공개">
+						<StatusBadge
+							label={item.management.userPublished ? '공개됨' : '공개 전'}
+							tone={item.management.userPublished ? 'success' : 'warning'}
+							compact
+						/>
 					</td>
 					<td data-label="업종">
 						<span
@@ -318,7 +326,7 @@
 	}
 	table {
 		width: 100%;
-		min-width: 1560px;
+		min-width: 1660px;
 		border-collapse: collapse;
 	}
 	th,

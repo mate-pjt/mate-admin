@@ -92,6 +92,7 @@ function frozenContractItem(
 			lastEnrichedAt: null,
 			updatedAt: '2026-08-13T09:01:00+09:00',
 			revision: `${id}:1`,
+			userPublished: id % 2 === 0,
 			exclusionStatus: 'INCLUDED',
 			availableActions: []
 		}
@@ -145,7 +146,37 @@ describe('admin bid notice mapper', () => {
 			'22:10'
 		]);
 		expect(mapped.items.map((item) => item.row.bidClsfcNo)).toEqual([null, '7', '1', '2', '10']);
+		expect(mapped.items.map((item) => item.management.userPublished)).toEqual([
+			true,
+			false,
+			true,
+			true,
+			true
+		]);
 		expect(mapped).toMatchObject({ totalElements: 5, totalPages: 1, hasNext: false });
+	});
+
+	it('rejects a list item when the server omits its user publication value', () => {
+		const item = frozenContractItem(20, {
+			kind: 'NOTICE',
+			bidClsfcNo: null,
+			knownClassificationCount: 0,
+			observedAt: null,
+			baseAmount: null,
+			baseAmountAvailability: 'NOT_APPLICABLE'
+		});
+		item.management.userPublished = undefined;
+
+		expect(() =>
+			mapAdminBidNoticePage({
+				items: [item],
+				page: 0,
+				size: 20,
+				totalElements: 1,
+				totalPages: 1,
+				hasNext: false
+			})
+		).toThrow('공고 사용자 공개 여부 응답이 올바르지 않습니다.');
 	});
 
 	it('keeps notice facts and management facts in separate boundaries', () => {
@@ -224,6 +255,7 @@ describe('admin bid notice mapper', () => {
 						lastEnrichedAt: null,
 						updatedAt: '2026-08-13T09:01:00+09:00',
 						revision: '17:1',
+						userPublished: true,
 						exclusionStatus: 'INCLUDED',
 						availableActions: []
 					}
@@ -256,6 +288,7 @@ describe('admin bid notice mapper', () => {
 		});
 		expect(mapped.industryCount).toBe(2);
 		expect(mapped.management).toMatchObject({ latestCollectionRunId: '21' });
+		expect(mapped.management.userPublished).toBe(true);
 		expect(mapped.management.displayState.purchaseItemStatus).toBe('HAS_ROWS');
 		expect(mapped.management.displayState.projectAmountAvailability).toBe('INCOMPLETE_INPUT');
 		expect(mapped).not.toHaveProperty('admin');
@@ -392,6 +425,7 @@ describe('admin bid notice mapper', () => {
 						lastEnrichedAt: null,
 						updatedAt: '2026-08-13T09:00:00+09:00',
 						revision: '18:1',
+						userPublished: false,
 						exclusionStatus: 'INCLUDED',
 						availableActions: []
 					}
@@ -464,17 +498,42 @@ describe('admin bid notice mapper', () => {
 			lastEnrichedAt: null,
 			updatedAt: '2026-08-13T10:00:00+09:00',
 			revision: '17:1',
+			userPublished: false,
 			exclusionStatus: 'INCLUDED',
 			availableActions: []
 		};
 
 		expect(mapManagement(dto)).toMatchObject({
 			bidNoticeId: '17',
+			userPublished: false,
 			latestCollectionRunId: null,
 			lastCollectedAt: null,
 			lastEnrichedAt: null
 		});
 	});
+
+	it.each([undefined, null, 'true', 1])(
+		'rejects an invalid user publication value: %s',
+		(userPublished) => {
+			const dto: ManagementDto = {
+				bidNoticeId: 17,
+				userPublished,
+				licenseLimitStatus: 'FETCH_FAILED',
+				dataQualityStatus: 'INCOMPLETE',
+				qualityIssueCount: 1,
+				qualityIssueCodes: ['LICENSE_LIMIT_PENDING'],
+				latestCollectionRunId: null,
+				lastCollectedAt: null,
+				lastEnrichedAt: null,
+				updatedAt: '2026-08-13T10:00:00+09:00',
+				revision: '17:1',
+				exclusionStatus: 'INCLUDED',
+				availableActions: []
+			};
+
+			expect(() => mapManagement(dto)).toThrow('공고 사용자 공개 여부 응답이 올바르지 않습니다.');
+		}
+	);
 
 	it('builds stable source trace keys without exposing an original payload body', () => {
 		const dto: SourceTracePageDto = {

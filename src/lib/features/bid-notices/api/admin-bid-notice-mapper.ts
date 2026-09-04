@@ -16,18 +16,20 @@ type Identifier = string | number;
 
 export interface ManagementDto extends Omit<
 	BidNoticeManagementSummary,
-	'bidNoticeId' | 'latestCollectionRunId'
+	'bidNoticeId' | 'latestCollectionRunId' | 'userPublished'
 > {
 	bidNoticeId?: Identifier;
 	latestCollectionRunId: Identifier | null;
+	userPublished: unknown;
 }
 
 export interface ListManagementDto extends Omit<
 	AdminBidNoticeListManagementSummary,
-	'bidNoticeId' | 'latestCollectionRunId'
+	'bidNoticeId' | 'latestCollectionRunId' | 'userPublished'
 > {
 	bidNoticeId?: Identifier;
 	latestCollectionRunId: Identifier | null;
+	userPublished: unknown;
 }
 
 export interface AdminBidNoticePageDto extends Omit<BidNoticePage, 'items'> {
@@ -38,21 +40,31 @@ export interface AdminBidNoticePageDto extends Omit<BidNoticePage, 'items'> {
 	}>;
 }
 
+/** 목록 응답의 사용자 공개 여부를 확인하고 숫자 식별자를 화면에서 안전하게 다룰 문자열로 바꾼다. */
 function mapListManagement(dto: ListManagementDto): AdminBidNoticeListManagementSummary {
 	return {
 		...dto,
+		userPublished: requireUserPublished(dto.userPublished),
 		bidNoticeId: dto.bidNoticeId == null ? undefined : String(dto.bidNoticeId),
 		latestCollectionRunId:
 			dto.latestCollectionRunId == null ? null : String(dto.latestCollectionRunId)
 	};
 }
 
-/** MAT-129가 보장하는 변환 없는 ASCII 양의 십진 classification identity인지 판별한다. */
+/** 사용자 공개 여부는 서버가 명시한 참·거짓 값만 받으며, 누락된 값도 잘못된 응답으로 처리한다. */
+function requireUserPublished(value: unknown): boolean {
+	if (typeof value !== 'boolean') {
+		throw new Error('공고 사용자 공개 여부 응답이 올바르지 않습니다.');
+	}
+	return value;
+}
+
+/** 분류 번호가 앞자리 0 없는 1~50자리 양의 정수 문자열인지 확인한다. */
 function isCanonicalClassificationIdentity(value: string | null): value is string {
 	return value !== null && /^[1-9][0-9]{0,49}$/.test(value);
 }
 
-/** Backend 행 불변식을 검증하고 계약 위반 중복도 렌더링 가능한 고유 identity를 만든다. */
+/** 공고와 분류 정보가 서로 맞는지 확인하고, 중복 행도 화면에서 구분할 수 있는 키를 만든다. */
 function mapListRow(
 	noticeId: string,
 	dto: AdminBidNoticePageDto['items'][number]['row'],
@@ -128,16 +140,30 @@ export interface CommandAcceptedDto {
 	duplicate: boolean;
 }
 
+/**
+ * 상세 관리 응답에 사용자 공개 여부가 참·거짓으로 명시됐는지 확인하고 화면용 값으로 바꾼다.
+ *
+ * @param dto 서버가 돌려준 공고 상세 관리 정보
+ * @returns 공고 ID와 최근 수집 실행 ID를 문자열로 통일한 관리자 화면용 정보
+ * @throws 사용자 공개 여부가 누락됐거나 참·거짓이 아닌 경우 응답 오류
+ */
 export function mapManagement(dto: ManagementDto): BidNoticeManagementSummary {
 	return {
 		...dto,
+		userPublished: requireUserPublished(dto.userPublished),
 		bidNoticeId: dto.bidNoticeId == null ? undefined : String(dto.bidNoticeId),
 		latestCollectionRunId:
 			dto.latestCollectionRunId == null ? null : String(dto.latestCollectionRunId)
 	};
 }
 
-/** 펼쳐진 Backend item 순서와 pagination metadata를 유지한 채 Admin 행 domain으로 변환한다. */
+/**
+ * 서버가 보낸 행 순서와 페이지 정보를 유지하면서 각 공고의 사용자 공개 여부를 확인한다.
+ *
+ * @param dto 공고 기본 정보, 분류별 표시 행과 관리자 상태를 담은 목록 응답
+ * @returns 공고와 분류의 연결 관계 및 공개 여부를 확인한 관리자 목록
+ * @throws 사용자 공개 여부가 누락됐거나 참·거짓이 아닌 경우 응답 오류
+ */
 export function mapAdminBidNoticePage(
 	dto: AdminBidNoticePageDto
 ): BidNoticePage<AdminBidNoticeSummary> {

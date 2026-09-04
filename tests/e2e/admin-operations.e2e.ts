@@ -109,6 +109,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 						lastEnrichedAt: '2026-08-13T04:27:25+09:00',
 						updatedAt: '2026-08-13T04:27:08+09:00',
 						revision: '7:1786553228550',
+						userPublished: true,
 						exclusionStatus: 'INCLUDED',
 						availableActions: ['RECOLLECT_BASE_AMOUNT', 'RECOLLECT_A_VALUE']
 					}
@@ -142,7 +143,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 			});
 			return;
 		}
-		if (url.pathname.endsWith('/bid-notices/7')) {
+		if (url.pathname === '/api/v1/admin/bid-notices/7') {
 			await route.fulfill({
 				json: {
 					isSuccess: true,
@@ -326,6 +327,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 								lastEnrichedAt: '2026-08-13T04:27:25+09:00',
 								updatedAt: '2026-08-13T04:27:08+09:00',
 								revision: '7:1786553228550',
+								userPublished: true,
 								exclusionStatus: 'INCLUDED',
 								availableActions: ['RECOLLECT_BASE_AMOUNT', 'RECOLLECT_A_VALUE']
 							}
@@ -352,6 +354,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 		.filter({ has: page.getByRole('link', { name: '시청사 환경개선공사' }) });
 	await expect(noticeRow).toContainText('기초금액 판정 전');
 	await expect(noticeRow).toContainText('A값 기초금액 대기');
+	await expect(noticeRow).toContainText('공개됨');
 	await expect(page.getByLabel('2페이지')).toHaveAttribute(
 		'href',
 		'/bid-notices?keyword=%ED%99%98%EA%B2%BD%EA%B0%9C%EC%84%A0&bidType=CONSTRUCTION&quickFilter=ACTION_REQUIRED&aValueStatus=WAITING_BASE_AMOUNT&page=1'
@@ -363,6 +366,7 @@ test('queries administrator bid notices and opens independent detail sections', 
 	);
 	await page.getByRole('link', { name: '시청사 환경개선공사' }).click();
 	await expect(page.getByRole('heading', { name: '시청사 환경개선공사' })).toBeVisible();
+	await expect(page.getByText('사용자 공개됨', { exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: '구매품목' })).toHaveCount(0);
 	const amountSection = page.getByRole('region', { name: '입찰 금액' });
 	await expect(amountSection.getByText('부가가치세', { exact: true }).locator('..')).toContainText(
@@ -517,6 +521,7 @@ test('renders the administrator list from explicit collection and availability s
 			lastEnrichedAt: null,
 			updatedAt: '2026-08-15T09:00:00+09:00',
 			revision: `${id}:1`,
+			userPublished: id % 2 === 0,
 			exclusionStatus: 'INCLUDED',
 			availableActions: []
 		}
@@ -661,6 +666,7 @@ test('renders the administrator list from explicit collection and availability s
 		.getByRole('row')
 		.filter({ has: page.getByRole('link', { name: '상태 진행 공사' }) });
 	await expect(constructionRow).toContainText('수집 중');
+	await expect(constructionRow).toContainText('공개 전');
 	await expect(constructionRow).toContainText('수집 대기');
 	await expect(constructionRow).toContainText('98,000,000원');
 	await expect(constructionRow).toContainText('일부 수집 실패 · 이전 데이터');
@@ -707,6 +713,7 @@ test('renders the administrator list from explicit collection and availability s
 		.getByRole('row')
 		.filter({ has: page.getByRole('link', { name: '품목 없는 물품' }) });
 	await expect(emptyGoodsRow).toContainText('업종 제한 없음');
+	await expect(emptyGoodsRow).toContainText('공개됨');
 	await expect(emptyGoodsRow).toContainText('지역 제한 없음');
 	await expect(emptyGoodsRow).toContainText('기초금액 확인 전');
 	await expect(
@@ -808,6 +815,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 						lastEnrichedAt: null,
 						updatedAt: '2026-08-13T04:27:08+09:00',
 						revision: '45:1786553228550',
+						userPublished: false,
 						exclusionStatus: 'INCLUDED',
 						availableActions: ['RECOLLECT_PURCHASE_ITEMS']
 					}
@@ -1073,7 +1081,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 			});
 			return;
 		}
-		if (url.pathname === '/api/v1/bid-notices/45') {
+		if (url.pathname === '/api/v1/admin/bid-notices/45') {
 			await route.fulfill({
 				json: {
 					isSuccess: true,
@@ -1179,6 +1187,7 @@ test('confirms a purchase item recollection before submitting the command', asyn
 
 	await page.goto('/bid-notices/45');
 	await expect(page).not.toHaveURL(/bidClsfcNo=/);
+	await expect(page.getByText('사용자 공개 전', { exact: true })).toBeVisible();
 	await expect(page.getByRole('navigation', { name: '공고 분류 이동' })).toHaveCount(0);
 	await page.reload();
 	await expect(page).not.toHaveURL(/bidClsfcNo=/);
@@ -1476,6 +1485,7 @@ test('renders every joint-supply state and service availability on mobile', asyn
 						lastEnrichedAt: null,
 						updatedAt: '2026-08-15T10:00:00+09:00',
 						revision: '88:1',
+						userPublished: true,
 						exclusionStatus: 'INCLUDED',
 						availableActions: []
 					}
@@ -1483,7 +1493,7 @@ test('renders every joint-supply state and service availability on mobile', asyn
 			});
 			return;
 		}
-		if (pathname === '/api/v1/bid-notices/88') {
+		if (pathname === '/api/v1/admin/bid-notices/88') {
 			await route.fulfill({
 				json: {
 					isSuccess: true,

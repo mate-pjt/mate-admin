@@ -41,6 +41,7 @@ export interface AdminBidNoticeListRow {
 
 export interface BidNoticeManagementSummary {
 	bidNoticeId?: string;
+	userPublished: boolean;
 	licenseLimitStatus: EnrichmentStatus;
 	dataQualityStatus: BidNoticeDataQualityStatus;
 	qualityIssueCount: number;
