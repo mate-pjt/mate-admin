@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import PageHeader from '$lib/ui/page-header/PageHeader.svelte';
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
 	let environment = $state('PRODUCTION');
@@ -54,6 +55,16 @@
 			></label
 		>{/snippet}</PageHeader
 >
+<aside class="notice">
+	<strong
+		><a href={resolve('/operation-policies/deadline-reminders')}>마감 사전 알림 간격 관리 →</a
+		></strong
+	>
+	<span
+		>현재 연결된 Backend의 서비스 공통 규칙을 직접 변경합니다. 위 환경 선택과 아래 예시 정책의 적용
+		환경을 사용하지 않습니다.</span
+	>
+</aside>
 <aside class="notice">
 	<strong>읽기 전용 기준 화면</strong><span
 		>설정의 실제 원본은 Airflow·Backend·인증 서버입니다. 이 화면에서 직접 값을 바꾸지 않고 변경
