@@ -27,6 +27,16 @@
 					permission: 'COLLECTION_RUN_READ'
 				},
 				{
+					href: resolve('/collection-coverage'),
+					label: '수집 범위 현황',
+					permission: 'COLLECTION_RUN_READ'
+				},
+				{
+					href: resolve('/collection-coverage/requests'),
+					label: '구간 수집 요청',
+					permission: 'COLLECTION_RUN_READ'
+				},
+				{
 					href: resolve('/failed-jobs'),
 					label: '실패·재처리',
 					permission: 'PROCESSING_JOB_REPROCESS'

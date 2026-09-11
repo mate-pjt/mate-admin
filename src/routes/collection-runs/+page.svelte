@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { hasPermission } from '$lib/features/auth/domain/admin-session';
 	import { goto, invalidateAll } from '$app/navigation';
 	import CollectionRunTable from '$lib/features/collection-runs/ui/CollectionRunTable.svelte';
 	import PageHeader from '$lib/ui/page-header/PageHeader.svelte';
@@ -25,6 +26,10 @@
 	description="수집 시간 범위와 작업별 진행 상태, 처리 결과를 확인합니다."
 >
 	{#snippet actions()}
+		{#if hasPermission(data.adminSession, 'COLLECTION_RUN_READ')}<a
+				class="coverage-entry"
+				href={resolve('/collection-coverage')}>수집 범위 현황 보기</a
+			>{/if}
 		<button class="refresh-button" type="button" onclick={() => invalidateAll()}>새로고침</button>
 	{/snippet}
 </PageHeader>
@@ -89,6 +94,12 @@
 {/if}
 
 <style>
+	.coverage-entry {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 8px 12px;
+	}
 	.refresh-button,
 	.filters button,
 	.filters a {
