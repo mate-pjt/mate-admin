@@ -113,9 +113,8 @@ test('real Backend receipt and Airflow completion become visible in Admin covera
 			group.sourceOperation === GROUP.sourceOperation && group.queryType === GROUP.queryType
 	);
 	expect(initialGroup.coverageStatus).toBe(forced ? 'VERIFIED' : 'MISSING');
-	if (forced) {
-		expect(before.evidence.some((item: { runId: unknown }) => item.runId === 1)).toBe(true);
-	}
+	const initialRunIds = before.evidence.map((item: { runId: unknown }) => runIdentity(item.runId));
+	if (forced) expect(initialRunIds.length).toBeGreaterThan(0);
 
 	const entry = new URLSearchParams({
 		from: START,
@@ -160,8 +159,6 @@ test('real Backend receipt and Airflow completion become visible in Admin covera
 	expect(receipt.pageSize).toBe(pageSize);
 	if (withDetails) expect(receipt.collectionProfile).toBe('LIST_WITH_DETAILS');
 	const requestId = id(receipt.requestId);
-	if (multiPage) expect(requestId).not.toBe('1');
-	if (withDetails) expect(['1', '2']).not.toContain(requestId);
 	expect(receipt.requestKey).toMatch(/^[a-f0-9-]{36}$/);
 	expect(receipt.status).toBe('ACCEPTED');
 	await expect(page.getByRole('heading', { name: '요청 접수증' })).toBeVisible();
@@ -254,7 +251,8 @@ test('real Backend receipt and Airflow completion become visible in Admin covera
 		).toBeVisible();
 	}
 	const runId = runIdentity(target.runId);
-	if (multiPage) expect(runId).not.toBe('1');
+	// 시나리오 실행 순서와 무관하게 기존 근거를 새 실행 결과로 재사용하지 않았는지 확인한다.
+	expect(initialRunIds).not.toContain(runId);
 	const attemptId = id(target.attemptId);
 	expect(detail.request.activeTargetCount).toBe(0);
 	expect(target.terminal).toBe(true);
