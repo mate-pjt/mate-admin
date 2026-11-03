@@ -149,6 +149,7 @@ export function mapBidNoticeDetail(dto: BidNoticeDetailDto): BidNoticeDetail {
 /**
  * Backend가 돌려준 전체 분류 목록과 선택 identity가 서로 모순되면 첫 분류로 대신하지 않고
  * 상세 전체를 계약 오류로 처리해 잘못된 하위 공고가 화면에 표시되지 않게 한다.
+ * 분류 번호 0은 유효한 원문으로 보존한다.
  */
 function mapClassificationContext(
 	dto: BidNoticeDetailDto
@@ -158,7 +159,7 @@ function mapClassificationContext(
 		compareCanonicalClassificationIdentity(left.bidClsfcNo, right.bidClsfcNo)
 	);
 	const identities = classifications.map(({ bidClsfcNo }) => bidClsfcNo);
-	const canonical = identities.every((identity) => /^[1-9][0-9]{0,49}$/.test(identity));
+	const canonical = identities.every((identity) => /^(?:0|[1-9][0-9]{0,49})$/.test(identity));
 	const unique = new Set(identities).size === identities.length;
 	const selectedIsKnown =
 		context.selectedBidClsfcNo === null || identities.includes(context.selectedBidClsfcNo);

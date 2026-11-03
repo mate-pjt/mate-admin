@@ -166,7 +166,22 @@ describe('bid notice detail mapper', () => {
 			}).classificationContext.classifications
 		).toEqual([{ bidClsfcNo: '1' }, { bidClsfcNo: '2' }, { bidClsfcNo: '10' }]);
 
-		for (const identity of ['', '0001', '１', '1A', '1'.repeat(51)]) {
+		expect(
+			mapBidNoticeDetail({
+				...dto,
+				classificationContext: {
+					scope: 'CLASSIFICATION',
+					selectedBidClsfcNo: '0',
+					knownClassificationCount: 2,
+					classifications: [{ bidClsfcNo: '1' }, { bidClsfcNo: '0' }]
+				}
+			}).classificationContext
+		).toMatchObject({
+			selectedBidClsfcNo: '0',
+			classifications: [{ bidClsfcNo: '0' }, { bidClsfcNo: '1' }]
+		});
+
+		for (const identity of ['', '00', '01', '-1', '0001', '１', '1A', '1'.repeat(51)]) {
 			expect(() =>
 				mapBidNoticeDetail({
 					...dto,

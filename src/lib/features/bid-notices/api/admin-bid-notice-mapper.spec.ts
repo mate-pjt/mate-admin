@@ -296,7 +296,10 @@ describe('admin bid notice mapper', () => {
 
 	it.each([
 		['empty', ''],
-		['leading zero', '0001'],
+		['double zero', '00'],
+		['leading zero', '01'],
+		['negative', '-1'],
+		['leading zeros', '0001'],
 		['non-ASCII digit', '１'],
 		['non-digit character', '1A'],
 		['51 characters', '1'.repeat(51)]
@@ -326,32 +329,34 @@ describe('admin bid notice mapper', () => {
 		});
 	});
 
-	it('accepts the 50-character maximum canonical classification identity unchanged', () => {
-		const identity = '1'.repeat(50);
-		const item = frozenContractItem(26, {
-			kind: 'CLASSIFICATION',
-			bidClsfcNo: identity,
-			knownClassificationCount: 1,
-			observedAt: '2026-08-13T09:00:00+09:00',
-			baseAmount: 8700000,
-			baseAmountAvailability: 'PROVIDED'
-		});
+	it.each(['0', '1'.repeat(50)])(
+		'accepts canonical classification identity %s unchanged',
+		(identity) => {
+			const item = frozenContractItem(26, {
+				kind: 'CLASSIFICATION',
+				bidClsfcNo: identity,
+				knownClassificationCount: 1,
+				observedAt: '2026-08-13T09:00:00+09:00',
+				baseAmount: 8700000,
+				baseAmountAvailability: 'PROVIDED'
+			});
 
-		const mapped = mapAdminBidNoticePage({
-			items: [item],
-			page: 0,
-			size: 20,
-			totalElements: 1,
-			totalPages: 1,
-			hasNext: false
-		}).items[0].row;
+			const mapped = mapAdminBidNoticePage({
+				items: [item],
+				page: 0,
+				size: 20,
+				totalElements: 1,
+				totalPages: 1,
+				hasNext: false
+			}).items[0].row;
 
-		expect(mapped).toMatchObject({
-			bidClsfcNo: identity,
-			key: `26:${identity}`,
-			contractIssue: null
-		});
-	});
+			expect(mapped).toMatchObject({
+				bidClsfcNo: identity,
+				key: `26:${identity}`,
+				contractIssue: null
+			});
+		}
+	);
 
 	it('surfaces contradictory row contracts without discarding the list item', () => {
 		const dto: AdminBidNoticePageDto = {

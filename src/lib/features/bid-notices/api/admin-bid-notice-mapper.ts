@@ -59,9 +59,9 @@ function requireUserPublished(value: unknown): boolean {
 	return value;
 }
 
-/** 분류 번호가 앞자리 0 없는 1~50자리 양의 정수 문자열인지 확인한다. */
+/** 분류 번호는 문자열 0 또는 앞자리 0 없는 1~50자리 양의 정수로 받는다. */
 function isCanonicalClassificationIdentity(value: string | null): value is string {
-	return value !== null && /^[1-9][0-9]{0,49}$/.test(value);
+	return value !== null && /^(?:0|[1-9][0-9]{0,49})$/.test(value);
 }
 
 /** 공고와 분류 정보가 서로 맞는지 확인하고, 중복 행도 화면에서 구분할 수 있는 키를 만든다. */
