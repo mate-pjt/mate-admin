@@ -127,8 +127,9 @@ function isBidType(value: unknown): value is BidType {
 	return BID_TYPES.includes(value as BidType);
 }
 
+/** 관련공고의 분류 번호 0과 앞자리 0 없는 양의 정수 원문을 허용한다. */
 function isCanonicalBidClsfcNo(value: unknown): value is string {
-	return typeof value === 'string' && /^[1-9][0-9]{0,49}$/.test(value);
+	return typeof value === 'string' && /^(?:0|[1-9][0-9]{0,49})$/.test(value);
 }
 
 function isNullableString(value: unknown): value is string | null {

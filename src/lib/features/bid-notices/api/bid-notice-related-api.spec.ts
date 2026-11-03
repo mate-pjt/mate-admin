@@ -110,6 +110,18 @@ describe('bid notice related notices API', () => {
 		);
 	});
 
+	it('preserves classification zero in a related response', async () => {
+		const fetcher = fetchResponse(relatedSlice({ items: [relatedItem({ bidClsfcNo: '0' })] }));
+
+		const result = await getBidNoticeRelatedNotices(fetcher, '17', '0');
+
+		expect(fetcher).toHaveBeenCalledWith(
+			'/api/v1/bid-notices/17/related-notices?page=0&size=3&bidClsfcNo=0',
+			expect.any(Object)
+		);
+		expect(result.items[0].bidClsfcNo).toBe('0');
+	});
+
 	it.each(['INDUSTRY', 'DETAILED_ITEM', 'ITEM_CLASSIFICATION'])(
 		'accepts the supported %s relation without recalculating it',
 		(relationType) => {
@@ -157,6 +169,13 @@ describe('bid notice related notices API', () => {
 	it.each([
 		['unsafe notice ID', { bidNoticeId: Number.MAX_SAFE_INTEGER + 1 }],
 		['non-canonical notice ID', { bidNoticeId: '031' }],
+		['zero notice ID number', { bidNoticeId: 0 }],
+		['zero notice ID string', { bidNoticeId: '0' }],
+		['double zero classification', { bidClsfcNo: '00' }],
+		['leading zero classification', { bidClsfcNo: '01' }],
+		['negative classification', { bidClsfcNo: '-1' }],
+		['non-digit classification', { bidClsfcNo: 'abc' }],
+		['51-character classification', { bidClsfcNo: '1'.repeat(51) }],
 		['non-canonical classification', { bidClsfcNo: '0002' }],
 		['missing target classification', { bidClsfcNo: null }],
 		['classification with zero count', { knownClassificationCount: 0 }],
