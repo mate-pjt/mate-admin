@@ -9,7 +9,7 @@ Run this after production implementation and focused validation. It verifies imp
 
 ## Inputs
 
-- Linear child `done_when`, `non_goals`, `allowed_files`, `risk_checks`, and `validation_commands`
+- Plane issue `done_when`, `non_goals`, `allowed_files`, `risk_checks`, and `validation_commands`
 - Approved issue-specific plan and UI/API contract
 - Final diff stat, name-only list, affected routes, and path-scoped production diff
 - Focused validation output and unresolved failure evidence
