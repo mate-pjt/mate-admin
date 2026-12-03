@@ -55,7 +55,7 @@ current_workflow() { [[ -s "$STATE_FILE" ]] && head -n 1 "$STATE_FILE" || true; 
 
 harness_path_allowed() {
   case "${1#./}" in
-    AGENTS.md|CLAUDE.md|.agents/*|.github/pull_request_template.md|implementation_plan.md) return 0 ;;
+    AGENTS.md|CLAUDE.md|.agents/*|.github/pull_request_template.md|implementation_plan.md|.prettierignore) return 0 ;;
     *) return 1 ;;
   esac
 }

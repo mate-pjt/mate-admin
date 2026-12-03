@@ -79,7 +79,7 @@ Mate 전용 스킬은 `.agents/skills/`에 있다(구현 자체 점검 `implemen
 - 장기 문서 갱신이 필요하면 `../mate-docs/llms.md`에서 관련 문서를 찾아 `mate-docs` 저장소의 별도 PR로 갱신한다. 기본은 갱신하지 않음이다.
 - branch와 PR 제목에는 Plane key(`MATEP-n`) 또는 task key를 넣는다. PR 본문에는 Plane 이슈 링크를 넣는다. 형식은 `.agents/rules/06_git.md`를 따른다.
 - 사용자에게 하는 설명은 결과와 전후 변화를 먼저, 실제 데이터 흐름과 근거를 그다음에 쓴다(`.agents/docs/user-explanation.md`).
-- 하네스 전용 작업(`harness-maintenance`)은 `AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.github/pull_request_template.md`만 바꾸며 제품 경로가 섞이면 중단한다.
+- 하네스 전용 작업(`harness-maintenance`)은 `AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.github/pull_request_template.md`, `.prettierignore`만 바꾸며 제품 경로가 섞이면 중단한다.
 
 ## 반복 실수는 검사로 막는다
 

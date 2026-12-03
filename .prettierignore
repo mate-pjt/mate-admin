@@ -7,3 +7,7 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Harness (rules and tooling docs, not product code)
+/.agents/
+/AGENTS.md
