@@ -3,20 +3,27 @@
 Mate Admin calls only same-origin public APIs. Airflow ingestion endpoints under `/internal/**`
 must never be exposed to the browser. Every response uses Backend `CommonResponse<T>`.
 
-## Authentication and CSRF
+## Authentication
 
-Production sets `PUBLIC_ADMIN_AUTH_MODE=required`.
+운영은 `PUBLIC_ADMIN_AUTH_MODE=required`를 쓰고 관리자는 Google 계정으로 로그인한다.
 
 ```text
-GET  /v1/admin/auth/session
-POST /v1/admin/auth/login
-POST /v1/admin/auth/logout
+GET   /v1/admin/auth/google/authorizations?returnTo=/path   browser navigation, 302 to Google
+GET   /v1/admin/me                                          { id, email, role }; 401 without session
+POST  /v1/admin/auth/logout                                 { loggedOut: true }
+GET   /v1/admin/admin-accounts                              { items: AdminAccount[] }  SUPER_ADMIN only
+POST  /v1/admin/admin-accounts                              { email, role }
+PATCH /v1/admin/admin-accounts/{id}                         { role?, status? }
 ```
 
-The session is held in an `HttpOnly`, `Secure`, `SameSite` cookie. Session responses contain
-the administrator identity, roles, permissions, expiry, and a short-lived CSRF token. Admin
-sends that token as `X-CSRF-Token` on state-changing requests. Redirect parameters accept
-only same-origin absolute paths.
+Google callback이 성공하면 Backend가 `mate_admin_session` 쿠키(`HttpOnly`, `SameSite=Strict`)를
+심고 `returnTo`로, 실패하면 `/login?error=<CODE>`로 보낸다. 브라우저 코드는 토큰을 보지 않는다.
+CSRF 헤더는 없다. Backend가 변경 요청의 `Origin`이 관리자 화면 출처인지 확인한다.
+`returnTo`는 같은 출처의 절대 경로만 받는다.
+
+역할은 `SUPER_ADMIN`(최고 관리자)과 `OPERATOR`(운영자)다. 화면은 역할에서 아래 권한 목록을 만든다.
+`SUPER_ADMIN`은 전부, `OPERATOR`는 `ADMIN_ACCESS_MANAGE`를 뺀 전부다. 계정 변경의 `409`(중복 이메일,
+마지막 활성 최고 관리자)는 Backend 문구를 그대로 보여 준다.
 
 Permissions used by the UI:
 

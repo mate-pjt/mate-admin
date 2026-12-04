@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setCsrfToken } from '$lib/api/http-client';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/api-error';
 import { expectedCoverageGroups } from '$lib/features/collection-coverage/domain/collection-coverage-query';
 import {
@@ -340,7 +339,6 @@ function respond(data: unknown, status = 200) {
 		.fn<typeof fetch>()
 		.mockResolvedValue(new Response(JSON.stringify({ isSuccess: true, data }), { status }));
 }
-afterEach(() => setCsrfToken(null));
 
 describe('range preview and persisted receipt contract', () => {
 	it('preserves original selection, partial acceptance, target and conflicting reservation separately', () => {
@@ -663,7 +661,7 @@ describe('range preview and persisted receipt contract', () => {
 	});
 });
 
-describe('range endpoints through the shared cookie and CSRF transport', () => {
+describe('range endpoints through the shared cookie transport', () => {
 	it.each(['explicit', 'legacy'])(
 		'rejects a %s LIST_ONLY receipt for a confirmed detail request without retransmission',
 		async (variant) => {
@@ -713,8 +711,7 @@ describe('range endpoints through the shared cookie and CSRF transport', () => {
 			createRangeCollection(respond(dto, 202), { ...input, collectionProfile: 'LIST_ONLY' })
 		).rejects.toBeInstanceOf(RangeContractError);
 	});
-	it('posts only preview fields once with existing credentials and CSRF', async () => {
-		setCsrfToken('test-csrf');
+	it('posts only preview fields once with existing credentials', async () => {
 		const fetcher = respond(preview());
 		await previewRangeCollection(fetcher, body());
 		expect(fetcher).toHaveBeenCalledTimes(1);
@@ -722,8 +719,7 @@ describe('range endpoints through the shared cookie and CSRF transport', () => {
 		expect(url).toBe('/api/v1/admin/nara/range-collection-previews');
 		expect(options).toMatchObject({
 			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'X-CSRF-Token': 'test-csrf' }
+			credentials: 'same-origin'
 		});
 		expect(JSON.parse(String(options?.body))).toEqual({
 			selection,

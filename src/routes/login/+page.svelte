@@ -1,33 +1,16 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { loginAdmin } from '$lib/features/auth/api/admin-auth-api';
+	import { googleAuthorizationUrl } from '$lib/features/auth/api/admin-auth-api';
+	import { loginErrorMessage, safeReturnTo } from '$lib/features/auth/domain/admin-login';
 
-	let pending = $state(false);
-	let errorMessage = $state<string | null>(null);
+	const errorMessage = $derived(loginErrorMessage(page.url.searchParams.get('error')));
 
-	function safeRedirect(): string {
-		const value = page.url.searchParams.get('redirect');
-		return value?.startsWith('/') && !value.startsWith('//') ? value : resolve('/');
-	}
-
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
-		const form = new FormData(event.currentTarget as HTMLFormElement);
-		pending = true;
-		errorMessage = null;
-		try {
-			await loginAdmin(fetch, String(form.get('email')).trim(), String(form.get('password')));
-			await invalidateAll();
-			// safeRedirect rejects protocol-relative and external URLs.
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			await goto(safeRedirect(), { replaceState: true });
-		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : '로그인하지 못했습니다.';
-		} finally {
-			pending = false;
-		}
+	/** Google 로그인은 Backend가 시작하므로 fetch가 아니라 브라우저 주소를 옮긴다. */
+	function loginWithGoogle() {
+		window.location.assign(
+			googleAuthorizationUrl(safeReturnTo(page.url.searchParams.get('returnTo')))
+		);
 	}
 </script>
 
@@ -41,28 +24,12 @@
 		<div class="intro">
 			<p>운영 콘솔</p>
 			<h1>관리자 로그인</h1>
-			<span>승인과 재처리 기록은 로그인한 관리자 계정으로 남습니다.</span>
+			<span
+				>관리자로 등록된 Google 계정으로 로그인합니다. 승인과 재처리 기록은 이 계정으로 남습니다.</span
+			>
 		</div>
-		<form onsubmit={submit}>
-			<label
-				><span>이메일</span><input
-					type="email"
-					name="email"
-					autocomplete="username"
-					required
-				/></label
-			>
-			<label
-				><span>비밀번호</span><input
-					type="password"
-					name="password"
-					autocomplete="current-password"
-					required
-				/></label
-			>
-			<button type="submit" disabled={pending}>{pending ? '로그인 중…' : '로그인'}</button>
-			{#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
-		</form>
+		<button type="button" onclick={loginWithGoogle}>Google로 로그인</button>
+		{#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
 	</section>
 </main>
 
@@ -116,26 +83,8 @@
 		color: var(--muted);
 		font-size: var(--font-size-body-sm);
 	}
-	form {
-		display: grid;
-		gap: 14px;
-	}
-	label {
-		display: grid;
-		gap: 6px;
-	}
-	label span {
-		color: var(--grayscale-700);
-		font-size: var(--font-size-caption);
-		font-weight: var(--font-weight-semibold);
-	}
-	input {
-		height: 42px;
-		padding: 0 12px;
-		border: 1px solid var(--grayscale-300);
-		border-radius: 6px;
-	}
 	button {
+		width: 100%;
 		height: 42px;
 		border: 0;
 		border-radius: 6px;
@@ -144,12 +93,8 @@
 		font-weight: var(--font-weight-semibold);
 		cursor: pointer;
 	}
-	button:disabled {
-		opacity: 0.6;
-		cursor: wait;
-	}
 	.error {
-		margin: 0;
+		margin: 14px 0 0;
 		color: var(--danger);
 		font-size: var(--font-size-body-sm);
 	}

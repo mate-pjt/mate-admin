@@ -2,8 +2,7 @@ import { apiBasePath } from '$lib/app/config/public-config';
 import { ApiError } from './api-error';
 
 type Fetch = typeof fetch;
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
-let csrfToken: string | null = null;
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface CommonResponse<T> {
 	isSuccess: boolean;
@@ -14,8 +13,9 @@ interface CommonResponse<T> {
 }
 
 /**
- * 기존 세션과 CSRF로 한 번만 요청하고 공통 응답을 확인한다.
- * GET·POST·PUT은 data가 필수이며 DELETE만 HTTP 200의 data 없는 성공을 허용한다.
+ * 기존 세션 쿠키로 한 번만 요청하고 공통 응답을 확인한다.
+ * 변경 요청의 위조 방지는 브라우저가 붙이는 Origin 헤더로 Backend가 판단하므로 별도 토큰을 보내지 않는다.
+ * GET·POST·PUT·PATCH는 data가 필수이며 DELETE만 HTTP 200의 data 없는 성공을 허용한다.
  * 읽을 수 없는 응답이나 실패 응답은 오류로 전달하며 변경 요청을 재전송하지 않는다.
  * @param fetcher 호출 환경에서 제공한 fetch 함수
  * @param path 공통 API 기본 경로 뒤에 붙일 요청 경로
@@ -47,8 +47,7 @@ async function requestJson<T>(
 		credentials: 'same-origin',
 		headers: {
 			Accept: 'application/json',
-			...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-			...(options.method !== 'GET' && csrfToken ? { 'X-CSRF-Token': csrfToken } : {})
+			...(options.body === undefined ? {} : { 'Content-Type': 'application/json' })
 		},
 		body: options.body === undefined ? undefined : JSON.stringify(options.body)
 	});
@@ -109,6 +108,17 @@ export function putJson<T>(fetcher: Fetch, path: string, body: unknown): Promise
 }
 
 /**
+ * 바꿀 필드만 JSON으로 한 번 전송한다. 통신·응답 오류는 호출자에게 전달하며 재전송하지 않는다.
+ * @param fetcher 호출 환경에서 제공한 fetch 함수
+ * @param path 공통 API 기본 경로 뒤에 붙일 수정 대상 경로
+ * @param body 바꿀 필드만 담은 JSON 본문
+ * @returns data가 있는 성공 응답으로 확인한 수정 결과
+ */
+export function patchJson<T>(fetcher: Fetch, path: string, body: unknown): Promise<T> {
+	return requestJson<T>(fetcher, path, { method: 'PATCH', body });
+}
+
+/**
  * 삭제를 한 번 요청한다. 통신 실패 또는 HTTP 200·성공 표시·data 생략과 다른 응답은 오류로 전달한다.
  * @param fetcher 호출 환경에서 제공한 fetch 함수
  * @param path 공통 API 기본 경로 뒤에 붙일 삭제 대상 경로
@@ -121,8 +131,4 @@ export async function deleteJson(
 	searchParams: URLSearchParams
 ): Promise<void> {
 	await requestJson(fetcher, path, { method: 'DELETE', searchParams });
-}
-
-export function setCsrfToken(value: string | null): void {
-	csrfToken = value;
 }

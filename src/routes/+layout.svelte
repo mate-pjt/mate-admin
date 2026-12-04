@@ -1,10 +1,14 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { apiBasePath } from '$lib/app/config/public-config';
 	import { logoutAdmin } from '$lib/features/auth/api/admin-auth-api';
-	import { hasPermission, type AdminPermission } from '$lib/features/auth/domain/admin-session';
+	import {
+		adminRoleLabels,
+		hasPermission,
+		type AdminPermission
+	} from '$lib/features/auth/domain/admin-session';
 	import type { LayoutProps } from './$types';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
@@ -135,11 +139,11 @@
 			: page.url.pathname.startsWith(pathname);
 	}
 
+	/** Backend 세션을 끝내고 로그인 화면으로 간다. 로그인 화면 load는 세션을 다시 조회하지 않는다. */
 	async function logout() {
 		loggingOut = true;
 		try {
 			await logoutAdmin(fetch);
-			await invalidateAll();
 			await goto(resolve('/login'), { replaceState: true });
 		} finally {
 			loggingOut = false;
@@ -201,11 +205,13 @@
 			</nav>
 
 			<div class="account">
-				<div>
-					<strong>{data.adminSession?.user.name ?? '관리자'}</strong><span
-						>{data.adminSession?.user.email}</span
-					>
-				</div>
+				{#if data.adminSession}
+					<div>
+						<strong class="admin-email">{data.adminSession.email}</strong><span class="admin-role"
+							>{adminRoleLabels[data.adminSession.role]}</span
+						>
+					</div>
+				{/if}
 				{#if data.authRequired}
 					<button type="button" disabled={loggingOut} onclick={logout}>
 						{loggingOut ? '처리 중…' : '로그아웃'}
@@ -343,6 +349,7 @@
 
 	.account strong {
 		font-size: var(--font-size-body-sm);
+		overflow-wrap: anywhere;
 	}
 
 	.account span,
