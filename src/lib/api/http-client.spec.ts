@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deleteJson, getJson, postJson, putJson, setCsrfToken } from './http-client';
+import { deleteJson, getJson, patchJson, postJson, putJson, setCsrfToken } from './http-client';
 import { ApiError } from './api-error';
 
 afterEach(() => setCsrfToken(null));
@@ -94,7 +94,7 @@ describe('mutation and required data contracts', () => {
 			expect.objectContaining({ headers: { Accept: 'application/json' } })
 		);
 	});
-	it.each(['POST', 'PUT', 'DELETE'] as const)(
+	it.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
 		'%s network rejection is never resent',
 		async (method) => {
 			const fetcher = vi.fn().mockRejectedValue(new TypeError('offline'));
@@ -103,7 +103,9 @@ describe('mutation and required data contracts', () => {
 					? postJson(fetcher, '/v1/example', {})
 					: method === 'PUT'
 						? putJson(fetcher, '/v1/example', {})
-						: deleteJson(fetcher, '/v1/example', new URLSearchParams());
+						: method === 'PATCH'
+							? patchJson(fetcher, '/v1/example', {})
+							: deleteJson(fetcher, '/v1/example', new URLSearchParams());
 			await expect(request).rejects.toThrow('offline');
 			expect(fetcher).toHaveBeenCalledTimes(1);
 		}
@@ -121,7 +123,7 @@ describe('mutation and required data contracts', () => {
 		}
 	});
 
-	it.each(['POST', 'PUT', 'DELETE'] as const)(
+	it.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
 		'%s sends existing CSRF and credentials once',
 		async (method) => {
 			setCsrfToken('test-csrf');
@@ -134,7 +136,9 @@ describe('mutation and required data contracts', () => {
 					? await deleteJson(fetcher, '/v1/example/1', query)
 					: method === 'PUT'
 						? await putJson(fetcher, '/v1/example/1', { value: 10 })
-						: await postJson(fetcher, '/v1/example/1', { value: 10 });
+						: method === 'PATCH'
+							? await patchJson(fetcher, '/v1/example/1', { value: 10 })
+							: await postJson(fetcher, '/v1/example/1', { value: 10 });
 			expect(result).toEqual(method === 'DELETE' ? undefined : { saved: true });
 			expect(fetcher).toHaveBeenCalledExactlyOnceWith(
 				`/api/v1/example/1${method === 'DELETE' ? '?expectedRevision=7' : ''}`,

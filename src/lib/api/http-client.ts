@@ -2,7 +2,7 @@ import { apiBasePath } from '$lib/app/config/public-config';
 import { ApiError } from './api-error';
 
 type Fetch = typeof fetch;
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 let csrfToken: string | null = null;
 
 interface CommonResponse<T> {
@@ -15,7 +15,7 @@ interface CommonResponse<T> {
 
 /**
  * 기존 세션과 CSRF로 한 번만 요청하고 공통 응답을 확인한다.
- * GET·POST·PUT은 data가 필수이며 DELETE만 HTTP 200의 data 없는 성공을 허용한다.
+ * GET·POST·PUT·PATCH는 data가 필수이며 DELETE만 HTTP 200의 data 없는 성공을 허용한다.
  * 읽을 수 없는 응답이나 실패 응답은 오류로 전달하며 변경 요청을 재전송하지 않는다.
  * @param fetcher 호출 환경에서 제공한 fetch 함수
  * @param path 공통 API 기본 경로 뒤에 붙일 요청 경로
@@ -106,6 +106,11 @@ export function postJson<T>(fetcher: Fetch, path: string, body?: unknown): Promi
  */
 export function putJson<T>(fetcher: Fetch, path: string, body: unknown): Promise<T> {
 	return requestJson<T>(fetcher, path, { method: 'PUT', body });
+}
+
+/** 바꿀 내용을 JSON으로 한 번 전송하고 data가 있는 저장 결과를 반환한다. 실패 시 재전송하지 않는다. */
+export function patchJson<T>(fetcher: Fetch, path: string, body: unknown): Promise<T> {
+	return requestJson<T>(fetcher, path, { method: 'PATCH', body });
 }
 
 /**
