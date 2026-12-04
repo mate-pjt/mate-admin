@@ -14,17 +14,28 @@ const loginErrorMessages: Record<string, string> = {
  */
 export function loginErrorMessage(code: string | null): string | null {
 	if (!code) return null;
-	return loginErrorMessages[code] ?? '로그인하지 못했습니다. 다시 시도해주세요.';
+	// 주소창에서 온 값이므로 `toString` 같은 기본 속성 이름이 문구로 잡히지 않게 직접 가진 키만 본다.
+	return Object.hasOwn(loginErrorMessages, code)
+		? loginErrorMessages[code]
+		: '로그인하지 못했습니다. 다시 시도해주세요.';
 }
 
 /**
  * 로그인 뒤 돌아갈 주소를 같은 출처의 절대 경로로만 받는다.
  * 외부 주소, `//`·`/\`로 시작하는 주소, 로그인 화면 자체는 첫 화면(`/`)으로 바꾼다.
+ * `/.//evil.example`처럼 경로 정리 뒤에 `//`로 시작하게 되는 값과 URL로 읽을 수 없는 값도 첫 화면으로 바꾼다.
  */
 export function safeReturnTo(value: string | null): string {
 	if (!value?.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '/';
 	const origin = 'http://admin.invalid';
-	const url = new URL(value, origin);
-	if (url.origin !== origin || url.pathname === '/login') return '/';
+	let url: URL;
+	try {
+		url = new URL(value, origin);
+	} catch {
+		return '/';
+	}
+	// 정리된 경로가 `//`로 시작하면 브라우저가 다른 호스트 주소로 읽으므로 받지 않는다.
+	if (url.origin !== origin || url.pathname.startsWith('//') || url.pathname === '/login')
+		return '/';
 	return `${url.pathname}${url.search}${url.hash}`;
 }

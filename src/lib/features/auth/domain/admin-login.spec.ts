@@ -11,6 +11,9 @@ describe('login return path', () => {
 		['https://evil.example/', '/'],
 		['//evil.example/path', '/'],
 		['/\\evil.example', '/'],
+		['/.//evil.example', '/'],
+		['/./\\evil.example', '/'],
+		['/a/..//evil.example', '/'],
 		['/login?returnTo=/admin-access', '/']
 	])('%j -> %s', (value, expected) => {
 		expect(safeReturnTo(value)).toBe(expected);
@@ -43,4 +46,11 @@ describe('login error message', () => {
 	it('falls back to a generic message for an unknown code', () => {
 		expect(loginErrorMessage('SOMETHING_ELSE')).toBe('로그인하지 못했습니다. 다시 시도해주세요.');
 	});
+
+	it.each(['toString', 'constructor', '__proto__'])(
+		'treats built-in property name %s as an unknown code',
+		(code) => {
+			expect(loginErrorMessage(code)).toBe('로그인하지 못했습니다. 다시 시도해주세요.');
+		}
+	);
 });

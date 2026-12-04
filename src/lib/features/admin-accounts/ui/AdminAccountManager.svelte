@@ -82,11 +82,17 @@
 				name="email"
 				required
 				placeholder="name@example.com"
+				disabled={busy}
 				bind:value={email}
 			/></label
 		>
 		<label
-			><span>역할</span><select name="role" aria-label="새 관리자 역할" bind:value={role}>
+			><span>역할</span><select
+				name="role"
+				aria-label="새 관리자 역할"
+				disabled={busy}
+				bind:value={role}
+			>
 				{#each adminRoles as option (option)}<option value={option}
 						>{adminRoleLabels[option]}</option
 					>{/each}
