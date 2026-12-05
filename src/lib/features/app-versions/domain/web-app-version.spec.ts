@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '$lib/api/api-error';
-import { describeWebAppVersionFailure, toWebAppVersionInput } from './web-app-version';
+import {
+	describeWebAppVersionFailure,
+	isWebAppVersionSaveOutcomeUnknown,
+	toWebAppVersionInput
+} from './web-app-version';
 
 describe('웹 버전 입력', () => {
 	it('앞뒤 공백을 지우고 빈 칸은 미설정(null)으로 보낸다', () => {
@@ -50,5 +54,15 @@ describe('웹 버전 실패 안내', () => {
 		expect(describeWebAppVersionFailure(new ApiError('x', 500), 'read')).toContain(
 			'불러오지 못했습니다'
 		);
+	});
+});
+
+describe('저장 결과를 알 수 없는 실패', () => {
+	it('통신 오류·408·5xx만 다시 불러오기 대상으로 본다', () => {
+		expect(isWebAppVersionSaveOutcomeUnknown(new TypeError('network'))).toBe(true);
+		expect(isWebAppVersionSaveOutcomeUnknown(new ApiError('x', 408))).toBe(true);
+		expect(isWebAppVersionSaveOutcomeUnknown(new ApiError('x', 500))).toBe(true);
+		expect(isWebAppVersionSaveOutcomeUnknown(new ApiError('x', 400, 'APV001'))).toBe(false);
+		expect(isWebAppVersionSaveOutcomeUnknown(new ApiError('x', 403))).toBe(false);
 	});
 });

@@ -6,6 +6,7 @@
 	import { updateWebAppVersion } from '$lib/features/app-versions/api/web-app-version-api';
 	import {
 		describeWebAppVersionFailure,
+		isWebAppVersionSaveOutcomeUnknown,
 		toWebAppVersionInput,
 		type WebAppVersion
 	} from '$lib/features/app-versions/domain/web-app-version';
@@ -20,6 +21,7 @@
 	let pending = $state<WebAppVersion | null>(null);
 	let saving = $state(false);
 	let error = $state<string | null>(null);
+	let reloadable = $state(false);
 	let saved = $state(false);
 
 	const label = (value: string | null) => value ?? '정하지 않음';
@@ -28,6 +30,7 @@
 	function prepare(event: SubmitEvent) {
 		event.preventDefault();
 		error = null;
+		reloadable = false;
 		saved = false;
 		pending = toWebAppVersionInput(latest, minimum);
 	}
@@ -35,6 +38,7 @@
 	/** 저장 결과를 모를 때 현재 값을 다시 읽는다. 이전 오류·저장 안내는 지운다. */
 	async function reload() {
 		error = null;
+		reloadable = false;
 		saved = false;
 		await invalidateAll();
 	}
@@ -51,6 +55,7 @@
 			saved = true;
 		} catch (failure) {
 			error = describeWebAppVersionFailure(failure, 'save');
+			reloadable = isWebAppVersionSaveOutcomeUnknown(failure);
 		} finally {
 			saving = false;
 			pending = null;
@@ -120,7 +125,7 @@
 		{#if error}
 			<p class="error" role="alert">
 				{error}
-				<button type="button" onclick={reload}>다시 불러오기</button>
+				{#if reloadable}<button type="button" onclick={reload}>다시 불러오기</button>{/if}
 			</p>
 		{/if}
 		{#if saved}<p class="saved" role="status">저장했습니다. 사용자 웹에 바로 반영됩니다.</p>{/if}

@@ -49,6 +49,19 @@ export function toWebAppVersionInput(latest: string, minimum: string): WebAppVer
 }
 
 /**
+ * 저장 실패가 저장 여부를 알 수 없는 경우(통신 오류, 408, 5xx)인지 판단한다.
+ * 이때만 현재 값을 다시 불러오게 하고, 입력 오류(4xx)에서는 고치려던 입력을 지키기 위해 다시 불러오기를 권하지 않는다.
+ */
+export function isWebAppVersionSaveOutcomeUnknown(error: unknown): boolean {
+	return !(
+		error instanceof ApiError &&
+		error.status >= 400 &&
+		error.status < 500 &&
+		error.status !== 408
+	);
+}
+
+/**
  * 조회·저장 실패를 운영자가 조치할 수 있는 문장으로 바꾼다.
  * @param error 통신 또는 응답 오류
  * @param operation 조회인지 저장인지. 조회의 거절은 입력 탓이 아니므로 불러오기 실패로 안내하고,
