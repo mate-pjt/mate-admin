@@ -1973,9 +1973,7 @@ test('navigates the planned administrator operations workspaces', async ({ page 
 	await expect(page.getByLabel('1페이지')).toBeVisible();
 
 	await page.goto('/admin-access');
-	await expect(page.getByLabel('1페이지')).toBeVisible();
-	await page.getByRole('button', { name: '역할·권한' }).click();
-	await expect(page.getByRole('heading', { name: '최고 관리자' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: '관리자·권한' })).toBeVisible();
 
 	await page.goto('/operation-policies');
 	await expect(page.getByRole('heading', { name: '운영 정책' })).toBeVisible();

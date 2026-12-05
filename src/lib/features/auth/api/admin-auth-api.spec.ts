@@ -1,42 +1,42 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { postJson, setCsrfToken } from '$lib/api/http-client';
-import { getAdminSession } from './admin-auth-api';
+import { describe, expect, it, vi } from 'vitest';
+import { getAdminMe, googleAuthorizationUrl, logoutAdmin } from './admin-auth-api';
 
-afterEach(() => setCsrfToken(null));
+function respond(data: unknown, status = 200) {
+	return vi.fn(
+		async () => new Response(JSON.stringify({ isSuccess: status < 400, data }), { status })
+	);
+}
 
 describe('administrator session', () => {
-	it('uses the issued CSRF token for later commands', async () => {
-		const sessionFetcher = vi.fn(
-			async () =>
-				new Response(
-					JSON.stringify({
-						isSuccess: true,
-						data: {
-							user: { id: 1, email: 'admin@mate.dev', name: '관리자' },
-							roles: ['ADMIN'],
-							permissions: ['AUDIT_READ'],
-							csrfToken: 'csrf-123',
-							expiresAt: '2026-07-29T12:00:00+09:00'
-						}
-					}),
-					{ status: 200 }
-				)
-		) as unknown as typeof fetch;
-		await getAdminSession(sessionFetcher);
+	it('loads the logged-in admin and derives permissions from the role', async () => {
+		const fetcher = respond({ id: 7, email: 'operator@mate.dev', role: 'OPERATOR' });
+		const session = await getAdminMe(fetcher);
 
-		const commandFetcher = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ isSuccess: true, data: { accepted: true } }), {
-					status: 200
-				})
-		) as unknown as typeof fetch;
-		await postJson(commandFetcher, '/v1/admin/example', { reason: 'reviewed' });
+		expect(fetcher).toHaveBeenCalledWith(
+			'/api/v1/admin/me',
+			expect.objectContaining({ method: 'GET', credentials: 'same-origin' })
+		);
+		expect(session).toMatchObject({ id: '7', email: 'operator@mate.dev', role: 'OPERATOR' });
+		expect(session.permissions).toContain('AUDIT_READ');
+		expect(session.permissions).not.toContain('ADMIN_ACCESS_MANAGE');
+	});
 
-		expect(commandFetcher).toHaveBeenCalledWith(
-			'/api/v1/admin/example',
-			expect.objectContaining({
-				headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-123' })
-			})
+	it('passes 401 to the caller so the layout can send the browser to login', async () => {
+		await expect(getAdminMe(respond(null, 401))).rejects.toMatchObject({ status: 401 });
+	});
+
+	it('posts logout once without a body', async () => {
+		const fetcher = respond({ loggedOut: true });
+		await expect(logoutAdmin(fetcher)).resolves.toEqual({ loggedOut: true });
+		expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+			'/api/v1/admin/auth/logout',
+			expect.objectContaining({ method: 'POST', body: undefined })
+		);
+	});
+
+	it('builds the Google authorization address with an encoded return path', () => {
+		expect(googleAuthorizationUrl('/collection-runs?page=2')).toBe(
+			'/api/v1/admin/auth/google/authorizations?returnTo=%2Fcollection-runs%3Fpage%3D2'
 		);
 	});
 });

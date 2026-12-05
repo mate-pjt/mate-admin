@@ -103,7 +103,7 @@
 {#if $controller.failure === 'unauthenticated'}<p>
 		<a
 			href={resolve(
-				`/login?redirect=${encodeURIComponent(resolve('/operation-policies/deadline-reminders'))}`
+				`/login?returnTo=${encodeURIComponent(resolve('/operation-policies/deadline-reminders'))}`
 			)}>다시 로그인</a
 		>
 	</p>{/if}

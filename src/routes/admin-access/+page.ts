@@ -1,58 +1,19 @@
+import { toLoadError } from '$lib/api/load-error';
+import { listAdminAccounts } from '$lib/features/admin-accounts/api/admin-account-api';
+import { hasPermission } from '$lib/features/auth/domain/admin-session';
 import type { PageLoad } from './$types';
-import { paginateItems, parsePageIndex } from '$lib/ui/pagination/paginate';
 
-const administrators = [
-	{
-		id: 'ADM-001',
-		name: '김관리',
-		email: 'admin@mate.co.kr',
-		role: '최고 관리자',
-		status: 'ACTIVE',
-		lastLoginAt: '2026-08-05T11:18:00+09:00',
-		mfa: true
-	},
-	{
-		id: 'ADM-002',
-		name: '이운영',
-		email: 'operator@mate.co.kr',
-		role: '운영 관리자',
-		status: 'ACTIVE',
-		lastLoginAt: '2026-08-05T09:02:00+09:00',
-		mfa: true
-	},
-	{
-		id: 'ADM-003',
-		name: '박검수',
-		email: 'reviewer@mate.co.kr',
-		role: '데이터 검토자',
-		status: 'ACTIVE',
-		lastLoginAt: '2026-08-04T17:51:00+09:00',
-		mfa: false
-	},
-	{
-		id: 'ADM-004',
-		name: '최지원',
-		email: 'support@mate.co.kr',
-		role: '조회 전용',
-		status: 'INVITED',
-		lastLoginAt: null,
-		mfa: false
+/**
+ * 관리자 계정 관리 권한(최고 관리자)이 있을 때만 계정 목록을 조회한다.
+ * 권한이 없으면 조회 없이 권한 없음 화면을, 조회 실패는 공통 오류 화면을 보여 준다.
+ */
+export const load: PageLoad = async ({ parent, fetch }) => {
+	const { adminSession } = await parent();
+	if (!hasPermission(adminSession, 'ADMIN_ACCESS_MANAGE'))
+		return { allowed: false, accounts: null, loadError: null };
+	try {
+		return { allowed: true, accounts: await listAdminAccounts(fetch), loadError: null };
+	} catch (error) {
+		return { allowed: true, accounts: null, loadError: toLoadError(error) };
 	}
-];
-
-export const load: PageLoad = ({ url }) => {
-	const status = url.searchParams.get('status') ?? '';
-	const keyword = (url.searchParams.get('keyword') ?? '').toLowerCase();
-	const page = parsePageIndex(url.searchParams.get('page'));
-	const filtered = administrators.filter(
-		(admin) =>
-			(!status || admin.status === status) &&
-			(!keyword || `${admin.name} ${admin.email} ${admin.role}`.toLowerCase().includes(keyword))
-	);
-	const pagination = paginateItems(filtered, page);
-	return {
-		administrators: pagination.items,
-		pagination,
-		query: { status, keyword, page: pagination.page }
-	};
 };

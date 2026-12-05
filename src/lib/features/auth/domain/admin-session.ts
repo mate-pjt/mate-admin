@@ -19,28 +19,41 @@ export const adminPermissions = [
 
 export type AdminPermission = (typeof adminPermissions)[number];
 
+export const adminRoles = ['SUPER_ADMIN', 'OPERATOR'] as const;
+
+export type AdminRole = (typeof adminRoles)[number];
+
+export const adminRoleLabels: Record<AdminRole, string> = {
+	SUPER_ADMIN: '최고 관리자',
+	OPERATOR: '운영자'
+};
+
+/**
+ * Backend가 정한 역할별 화면 권한이다. 최고 관리자는 모든 화면과 관리자 계정 관리를,
+ * 운영자는 관리자 계정 관리를 뺀 모든 화면을 쓴다. 메뉴 표시용일 뿐 최종 판단은 Backend가 한다.
+ */
+const rolePermissions: Record<AdminRole, readonly AdminPermission[]> = {
+	SUPER_ADMIN: adminPermissions,
+	OPERATOR: adminPermissions.filter((permission) => permission !== 'ADMIN_ACCESS_MANAGE')
+};
+
+/** 알 수 없는 역할은 아무 화면 권한도 주지 않는다. */
+export function permissionsForRole(role: string): AdminPermission[] {
+	return [...(rolePermissions[role as AdminRole] ?? [])];
+}
+
 export interface AdminSession {
-	user: {
-		id: string;
-		email: string;
-		name: string;
-	};
-	roles: string[];
+	id: string;
+	email: string;
+	role: AdminRole;
 	permissions: AdminPermission[];
-	csrfToken: string | null;
-	expiresAt: string | null;
 }
 
 export const localDevelopmentSession: AdminSession = {
-	user: {
-		id: 'local-admin',
-		email: 'local@mate.dev',
-		name: '로컬 관리자'
-	},
-	roles: ['ADMIN'],
-	permissions: [...adminPermissions],
-	csrfToken: null,
-	expiresAt: null
+	id: 'local-admin',
+	email: 'local@mate.dev',
+	role: 'SUPER_ADMIN',
+	permissions: permissionsForRole('SUPER_ADMIN')
 };
 
 export function hasPermission(session: AdminSession | null, permission: AdminPermission): boolean {
