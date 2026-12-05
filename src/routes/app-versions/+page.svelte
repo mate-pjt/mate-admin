@@ -32,9 +32,16 @@
 		pending = toWebAppVersionInput(latest, minimum);
 	}
 
+	/** 저장 결과를 모를 때 현재 값을 다시 읽는다. 이전 오류·저장 안내는 지운다. */
+	async function reload() {
+		error = null;
+		saved = false;
+		await invalidateAll();
+	}
+
 	/** 확인한 값을 한 번 저장한다. 실패하면 입력을 그대로 두고 Backend가 알려 준 이유를 보여 준다. */
 	async function confirm() {
-		if (!pending) return;
+		if (!pending || saving) return;
 		saving = true;
 		try {
 			const result = await updateWebAppVersion(fetch, pending);
@@ -110,7 +117,12 @@
 				<button class="primary" type="submit">저장 내용 확인</button>
 			</fieldset>
 		</form>
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if error}
+			<p class="error" role="alert">
+				{error}
+				<button type="button" onclick={reload}>다시 불러오기</button>
+			</p>
+		{/if}
 		{#if saved}<p class="saved" role="status">저장했습니다. 사용자 웹에 바로 반영됩니다.</p>{/if}
 	</section>
 {/if}
@@ -198,6 +210,10 @@
 	.error {
 		color: var(--danger);
 		font-size: var(--font-size-body-sm);
+	}
+	.error button {
+		margin-left: 8px;
+		color: var(--foreground);
 	}
 	.saved {
 		color: var(--primary-800);

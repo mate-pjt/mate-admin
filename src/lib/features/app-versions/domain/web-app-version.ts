@@ -15,9 +15,9 @@ export function invalidWebAppVersionResponse(): ApiError {
 	);
 }
 
-/** 문자열 또는 null만 받아들인다. 그 밖의 값은 응답 오류로 거절한다. */
+/** 문자열 또는 null만 받아들인다. Backend는 미설정도 null로 꼭 내려 주므로 빠진 필드도 응답 오류로 거절한다. */
 function versionOrNull(value: unknown): string | null {
-	if (value === null || value === undefined) return null;
+	if (value === null) return null;
 	if (typeof value === 'string') return value;
 	throw invalidWebAppVersionResponse();
 }
@@ -25,7 +25,7 @@ function versionOrNull(value: unknown): string | null {
 /**
  * Backend 응답에서 최신·최소 지원 버전만 꺼낸다. 형식 검사는 Backend가 저장할 때 이미 했으므로 다시 하지 않는다.
  * @param value 공통 응답의 data
- * @returns 화면에 보여 줄 버전 한 쌍. 객체가 아니거나 값이 문자열·null이 아니면 오류
+ * @returns 화면에 보여 줄 버전 한 쌍. 객체가 아니거나 값이 문자열·null이 아니거나 필드가 빠지면 오류
  */
 export function parseWebAppVersion(value: unknown): WebAppVersion {
 	if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -51,13 +51,18 @@ export function toWebAppVersionInput(latest: string, minimum: string): WebAppVer
 /**
  * 조회·저장 실패를 운영자가 조치할 수 있는 문장으로 바꾼다.
  * @param error 통신 또는 응답 오류
- * @param operation 조회인지 저장인지. 저장의 통신·서버 오류는 저장 여부를 알 수 없다고 안내한다.
+ * @param operation 조회인지 저장인지. 조회의 거절은 입력 탓이 아니므로 불러오기 실패로 안내하고,
+ *   저장의 통신·서버 오류는 저장 여부를 알 수 없다고 안내한다.
  * @returns 화면에 보여 줄 안내 문장
  */
 export function describeWebAppVersionFailure(error: unknown, operation: 'read' | 'save'): string {
 	if (error instanceof ApiError) {
 		if (error.status === 401) return '세션이 만료되었습니다. 다시 로그인해 주세요.';
-		if (error.status === 403) return '웹 버전을 바꿀 권한이 없습니다.';
+		if (error.status === 403)
+			return operation === 'read'
+				? '웹 버전을 볼 권한이 없습니다.'
+				: '웹 버전을 바꿀 권한이 없습니다.';
+		if (operation === 'read') return '웹 버전을 불러오지 못했습니다. 잠시 뒤 다시 불러와 주세요.';
 		if (error.code === 'APV001')
 			return '버전은 숫자 1~3마디(예: 1.2.0)로 입력해 주세요. 저장하지 않았습니다.';
 		if (error.code === 'APV002')

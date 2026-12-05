@@ -71,4 +71,15 @@ describe('웹 버전 API', () => {
 			code: 'INVALID_APP_VERSION_RESPONSE'
 		});
 	});
+
+	it.each([{}, { latestVersion: '1.2.0' }])(
+		'필드가 빠진 응답은 정하지 않음으로 보지 않고 거절한다: %j',
+		async (data) => {
+			const fetcher = respond({ isSuccess: true, data });
+
+			await expect(getWebAppVersion(fetcher)).rejects.toMatchObject({
+				code: 'INVALID_APP_VERSION_RESPONSE'
+			});
+		}
+	);
 });

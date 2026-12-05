@@ -30,7 +30,17 @@ describe('웹 버전 실패 안내', () => {
 
 	it('로그인·권한 오류를 구분한다', () => {
 		expect(describeWebAppVersionFailure(new ApiError('x', 401), 'save')).toContain('로그인');
-		expect(describeWebAppVersionFailure(new ApiError('x', 403), 'read')).toContain('권한');
+		expect(describeWebAppVersionFailure(new ApiError('x', 403), 'read')).toContain('볼 권한');
+		expect(describeWebAppVersionFailure(new ApiError('x', 403), 'save')).toContain('바꿀 권한');
+	});
+
+	it('조회가 4xx로 거절되면 입력 확인이 아니라 불러오기 실패로 알려 준다', () => {
+		expect(describeWebAppVersionFailure(new ApiError('x', 404), 'read')).toContain(
+			'불러오지 못했습니다'
+		);
+		expect(describeWebAppVersionFailure(new ApiError('x', 404), 'save')).toContain(
+			'입력을 확인해 주세요'
+		);
 	});
 
 	it('저장 중 통신 오류는 저장 여부를 알 수 없다고 알려 준다', () => {
