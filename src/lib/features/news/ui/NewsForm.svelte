@@ -12,6 +12,7 @@
 		content = $bindable(),
 		submitLabel,
 		pending,
+		saving,
 		error,
 		onsubmit,
 		children
@@ -19,6 +20,8 @@
 		content: NewsContent;
 		submitLabel: string;
 		pending: boolean;
+		/** 저장 요청 중인지. 생략하면 pending과 같다(발행·게시 중단 중에는 문구를 바꾸지 않도록 따로 받는다). */
+		saving?: boolean;
 		error?: string | null;
 		onsubmit: () => void;
 		children?: Snippet;
@@ -68,7 +71,7 @@
 	<footer>
 		{@render children?.()}
 		<button class="primary" type="submit" disabled={pending}
-			>{pending ? '저장 중…' : submitLabel}</button
+			>{(saving ?? pending) ? '저장 중…' : submitLabel}</button
 		>
 	</footer>
 </form>

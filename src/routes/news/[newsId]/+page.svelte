@@ -24,7 +24,7 @@
 	let { data }: PageProps = $props();
 	let news = $derived(data.news);
 	let form = $state(emptyNewsContent());
-	let pending = $state<'save' | PublicationAction | null>(null);
+	let pending = $state<'save' | PublicationAction | 'reload' | null>(null);
 	let confirm = $state<PublicationAction | null>(null);
 	let notice = $state<string | null>(null);
 	let failure = $state<{ message: string; reload: boolean } | null>(null);
@@ -77,10 +77,18 @@
 		);
 	}
 
-	/** 다른 관리자의 변경을 받아 오기 위해 글을 다시 읽는다. 저장하지 않은 입력은 버린다. */
+	/** 다른 관리자의 변경을 받아 오기 위해 글을 다시 읽는다. 저장하지 않은 입력은 버린다.
+	 * 최신 revision이 도착할 때까지 버튼과 입력란을 막아 옛 revision으로 다시 요청하지 않게 한다. */
 	async function reload() {
-		notice = failure = null;
-		await invalidateAll();
+		if (pending) return;
+		pending = 'reload';
+		notice = null;
+		try {
+			await invalidateAll();
+		} finally {
+			failure = null;
+			pending = null;
+		}
 	}
 </script>
 
@@ -122,15 +130,23 @@
 		bind:content={form}
 		submitLabel="저장"
 		pending={pending !== null}
+		saving={pending === 'save'}
 		error={failure?.message}
 		onsubmit={save}
 	>
-		{#if failure?.reload}<button type="button" onclick={reload}>새로고침</button>{/if}
-		{#if dirty && news.status !== 'PUBLISHED'}<small class="hint"
-				>저장하지 않은 변경이 있어 발행할 수 없습니다.</small
+		{#if failure?.reload}<button type="button" disabled={pending !== null} onclick={reload}
+				>{pending === 'reload' ? '불러오는 중…' : '새로고침'}</button
+			>{/if}
+		<!-- 게시 중단·발행 응답은 입력란을 서버 내용으로 바꾸므로 저장하지 않은 변경이 있으면 둘 다 막는다. -->
+		{#if dirty}<small class="hint"
+				>저장하지 않은 변경이 있어 {news.status === 'PUBLISHED' ? '게시를 중단' : '발행'}할 수
+				없습니다.</small
 			>{/if}
 		{#if news.status === 'PUBLISHED'}
-			<button type="button" disabled={pending !== null} onclick={() => (confirm = 'unpublish')}
+			<button
+				type="button"
+				disabled={pending !== null || dirty}
+				onclick={() => (confirm = 'unpublish')}
 				>{pending === 'unpublish' ? '요청 중…' : '게시 중단'}</button
 			>
 		{:else}
