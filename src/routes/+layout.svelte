@@ -110,6 +110,11 @@
 					href: resolve('/bid-companies'),
 					label: '분석업체(메이트)',
 					permission: 'BID_COMPANY_MANAGE'
+				},
+				{
+					href: resolve('/app-versions'),
+					label: '웹 버전',
+					permission: 'OPERATION_POLICY_READ'
 				}
 			]
 		},
