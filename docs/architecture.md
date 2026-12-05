@@ -87,11 +87,12 @@ bid-companies       analyst-company review and service operations
 client-companies    construction-company accounts, notice behavior, and recommendations
 bid-notices         public notice query
 auth                session and permission state
+admin-accounts      administrator accounts, roles, and deactivation
 ```
 
 Reusable headers, pagination, page states, and status badges live under `src/lib/ui`.
-State-changing feature APIs use the shared JSON transport, same-origin credentials, and the
-CSRF token issued with the administrator session. Routes keep shareable filters and
+State-changing feature APIs use the shared JSON transport and same-origin credentials; Backend
+checks the request `Origin` instead of a CSRF token. Routes keep shareable filters and
 pagination in the URL; pending form state remains in the closest page component.
 
 The complete public administrator boundary is documented in `admin-api.md`. Existing

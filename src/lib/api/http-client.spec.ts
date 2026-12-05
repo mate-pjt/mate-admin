@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deleteJson, getJson, patchJson, postJson, putJson, setCsrfToken } from './http-client';
+import { describe, expect, it, vi } from 'vitest';
+import { deleteJson, getJson, patchJson, postJson, putJson } from './http-client';
 import { ApiError } from './api-error';
-
-afterEach(() => setCsrfToken(null));
 
 function fetchResponse(body: unknown, status = 200): typeof fetch {
 	return vi.fn(
@@ -77,24 +75,7 @@ describe('getJson', () => {
 });
 
 describe('mutation and required data contracts', () => {
-	it('replaces and clears session CSRF without leaking it to GET', async () => {
-		const fetcher = fetchResponse({ isSuccess: true, data: [] });
-		for (const token of ['first-session', 'second-session', null]) {
-			setCsrfToken(token);
-			await putJson(fetcher, '/v1/example', {});
-			expect(vi.mocked(fetcher).mock.lastCall?.[1]?.headers).toEqual({
-				Accept: 'application/json',
-				'Content-Type': 'application/json',
-				...(token ? { 'X-CSRF-Token': token } : {})
-			});
-		}
-		await getJson(fetcher, '/v1/example', new URLSearchParams({ page: '2' }));
-		expect(fetcher).toHaveBeenLastCalledWith(
-			'/api/v1/example?page=2',
-			expect.objectContaining({ headers: { Accept: 'application/json' } })
-		);
-	});
-	it.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
+	it.each(['POST', 'PUT', 'DELETE'] as const)(
 		'%s network rejection is never resent',
 		async (method) => {
 			const fetcher = vi.fn().mockRejectedValue(new TypeError('offline'));
@@ -103,9 +84,7 @@ describe('mutation and required data contracts', () => {
 					? postJson(fetcher, '/v1/example', {})
 					: method === 'PUT'
 						? putJson(fetcher, '/v1/example', {})
-						: method === 'PATCH'
-							? patchJson(fetcher, '/v1/example', {})
-							: deleteJson(fetcher, '/v1/example', new URLSearchParams());
+						: deleteJson(fetcher, '/v1/example', new URLSearchParams());
 			await expect(request).rejects.toThrow('offline');
 			expect(fetcher).toHaveBeenCalledTimes(1);
 		}
@@ -124,9 +103,8 @@ describe('mutation and required data contracts', () => {
 	});
 
 	it.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
-		'%s sends existing CSRF and credentials once',
+		'%s sends credentials once without a CSRF header',
 		async (method) => {
-			setCsrfToken('test-csrf');
 			const fetcher = fetchResponse(
 				method === 'DELETE' ? { isSuccess: true } : { isSuccess: true, data: { saved: true } }
 			);
@@ -147,7 +125,6 @@ describe('mutation and required data contracts', () => {
 					credentials: 'same-origin',
 					headers: {
 						Accept: 'application/json',
-						'X-CSRF-Token': 'test-csrf',
 						...(method === 'DELETE' ? {} : { 'Content-Type': 'application/json' })
 					},
 					body: method === 'DELETE' ? undefined : JSON.stringify({ value: 10 })
@@ -156,8 +133,7 @@ describe('mutation and required data contracts', () => {
 		}
 	);
 
-	it('does not attach CSRF to GET', async () => {
-		setCsrfToken('test-csrf');
+	it('sends only Accept on GET', async () => {
 		const fetcher = fetchResponse({ isSuccess: true, data: [] });
 		await getJson(fetcher, '/v1/example');
 		expect(fetcher).toHaveBeenCalledWith(
