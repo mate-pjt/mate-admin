@@ -112,7 +112,12 @@
 					label: '분석업체(메이트)',
 					permission: 'BID_COMPANY_MANAGE'
 				},
-				{ href: resolve('/news'), label: '메이트 소식' }
+				{ href: resolve('/news'), label: '메이트 소식' },
+				{
+					href: resolve('/app-versions'),
+					label: '웹 버전',
+					permission: 'OPERATION_POLICY_READ'
+				}
 			]
 		},
 		{
