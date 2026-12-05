@@ -19,7 +19,8 @@
 
 	const navigation: Array<{
 		group: string;
-		items: Array<{ href: string; label: string; permission: AdminPermission }>;
+		// permission이 없는 메뉴는 로그인한 관리자 누구에게나 보인다.
+		items: Array<{ href: string; label: string; permission?: AdminPermission }>;
 	}> = [
 		{
 			group: '운영',
@@ -111,6 +112,7 @@
 					label: '분석업체(메이트)',
 					permission: 'BID_COMPANY_MANAGE'
 				},
+				{ href: resolve('/news'), label: '메이트 소식' },
 				{
 					href: resolve('/app-versions'),
 					label: '웹 버전',
@@ -190,7 +192,7 @@
 				{#each navigation as section (section.group)}
 					<div class="nav-group">
 						<p>{section.group}</p>
-						{#each section.items.filter( (item) => hasPermission(data.adminSession, item.permission) ) as item (item.href)}
+						{#each section.items.filter((item) => !item.permission || hasPermission(data.adminSession, item.permission)) as item (item.href)}
 							<!-- href is pre-resolved when the navigation contract is declared. -->
 							<!-- eslint-disable svelte/no-navigation-without-resolve -->
 							<a
