@@ -34,7 +34,8 @@ export function loginErrorMessage(error: unknown): string {
 /**
  * 내 비밀번호 변경 실패를 화면 문구로 바꾼다.
  * 지금 비밀번호가 틀렸거나 새 비밀번호가 규칙에 맞지 않으면 Backend 문구(어긴 규칙 포함)를 그대로 보여 주고,
- * 실패가 쌓여 잠겼으면(429) 로그인과 같은 대기 시간 안내를 쓴다. 그 밖의 오류는 일반 문구다.
+ * 실패가 쌓여 잠겼으면(429) 로그인과 같은 대기 시간 안내를, 세션이 끝났으면(401) 다시 로그인하라는 안내를 쓴다.
+ * 그 밖의 오류는 일반 문구다.
  */
 export function passwordChangeErrorMessage(error: unknown): string {
 	if (!(error instanceof ApiError)) return '비밀번호를 바꾸지 못했습니다. 다시 시도해주세요.';
@@ -44,6 +45,7 @@ export function passwordChangeErrorMessage(error: unknown): string {
 	)
 		return error.message;
 	if (error.code === 'ADMIN_LOGIN_RATE_LIMITED') return loginErrorMessage(error);
+	if (error.status === 401) return '로그인이 끝났습니다. 다시 로그인한 뒤 비밀번호를 바꿔주세요.';
 	return '비밀번호를 바꾸지 못했습니다. 다시 시도해주세요.';
 }
 

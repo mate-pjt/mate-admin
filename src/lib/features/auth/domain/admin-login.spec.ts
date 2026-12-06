@@ -81,6 +81,12 @@ describe('password change error message', () => {
 		).toBe('로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해주세요.');
 	});
 
+	it('asks to log in again when the session has ended', () => {
+		expect(passwordChangeErrorMessage(new ApiError('x', 401, 'C004'))).toBe(
+			'로그인이 끝났습니다. 다시 로그인한 뒤 비밀번호를 바꿔주세요.'
+		);
+	});
+
 	it.each([new ApiError('x', 500, 'C001'), new TypeError('Failed to fetch')])(
 		'falls back to a generic message for %s',
 		(error) => {

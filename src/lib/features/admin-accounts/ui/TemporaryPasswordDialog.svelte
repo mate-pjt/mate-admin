@@ -14,10 +14,11 @@
 	} = $props();
 
 	let copyState = $state<'idle' | 'copied' | 'failed'>('idle');
-	let closeButton = $state<HTMLButtonElement>();
+	// 열리면 '복사'에 초점을 둔다. '닫기'에 두면 Enter 한 번에 값을 보기도 전에 닫혀 다시 볼 수 없다.
+	let copyButton = $state<HTMLButtonElement>();
 
 	$effect(() => {
-		queueMicrotask(() => closeButton?.focus());
+		queueMicrotask(() => copyButton?.focus());
 	});
 
 	/** 임시 비밀번호를 클립보드에 넣는다. 브라우저가 막으면 직접 선택해 복사하도록 안내한다. */
@@ -53,7 +54,7 @@
 		<div class="body">
 			<div class="value">
 				<code aria-label="임시 비밀번호">{temporaryPassword}</code>
-				<button type="button" onclick={copy}>복사</button>
+				<button bind:this={copyButton} type="button" onclick={copy}>복사</button>
 			</div>
 			{#if copyState === 'copied'}<p class="note" role="status">복사했습니다.</p>
 			{:else if copyState === 'failed'}<p class="note" role="alert">
@@ -66,7 +67,7 @@
 			</p>
 		</div>
 		<footer>
-			<button bind:this={closeButton} class="primary" type="button" onclick={onclose}>닫기</button>
+			<button class="primary" type="button" onclick={onclose}>닫기</button>
 		</footer>
 	</div>
 </div>
