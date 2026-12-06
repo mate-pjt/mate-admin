@@ -10,6 +10,7 @@ interface CommonResponse<T> {
 	code?: string | null;
 	message?: string | null;
 	traceId?: string | null;
+	retryAfterSeconds?: number | null;
 }
 
 /**
@@ -74,7 +75,8 @@ async function requestJson<T>(
 				'요청을 처리하지 못했습니다.',
 			response.status,
 			typeof envelope.code === 'string' ? envelope.code : undefined,
-			typeof envelope.traceId === 'string' ? envelope.traceId : undefined
+			typeof envelope.traceId === 'string' ? envelope.traceId : undefined,
+			typeof envelope.retryAfterSeconds === 'number' ? envelope.retryAfterSeconds : undefined
 		);
 	}
 
