@@ -144,7 +144,9 @@
 				>
 				<p class="hint">{passwordRuleHint}</p>
 				<button type="submit" disabled={submitting}>비밀번호 정하고 들어가기</button>
-				<button type="button" class="secondary" onclick={backToLogin}>로그인 화면으로</button>
+				<button type="button" class="secondary" disabled={submitting} onclick={backToLogin}
+					>로그인 화면으로</button
+				>
 			</form>
 		{/if}
 		{#if errorMessage}<p class="error" role="alert">{errorMessage}</p>{/if}
