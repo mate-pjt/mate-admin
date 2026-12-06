@@ -2,18 +2,25 @@
 	import { invalidateAll } from '$app/navigation';
 	import { ApiError } from '$lib/api/api-error';
 	import { formatDateTime } from '$lib/ui/format';
+	import ConfirmDialog from '$lib/ui/confirm-dialog/ConfirmDialog.svelte';
 	import StatusBadge from '$lib/ui/status-badge/StatusBadge.svelte';
 	import {
 		adminRoleLabels,
 		adminRoles,
 		type AdminRole
 	} from '$lib/features/auth/domain/admin-session';
-	import { createAdminAccount, updateAdminAccount } from '../api/admin-account-api';
+	import {
+		createAdminAccount,
+		issueTemporaryPassword,
+		updateAdminAccount
+	} from '../api/admin-account-api';
 	import {
 		adminAccountStatusLabels,
 		type AdminAccount,
-		type AdminAccountChange
+		type AdminAccountChange,
+		type TemporaryPassword
 	} from '../domain/admin-account';
+	import TemporaryPasswordDialog from './TemporaryPasswordDialog.svelte';
 
 	let { accounts }: { accounts: AdminAccount[] } = $props();
 
@@ -21,6 +28,9 @@
 	let role = $state<AdminRole>('OPERATOR');
 	let busy = $state(false);
 	let message = $state<{ tone: 'success' | 'error'; text: string } | null>(null);
+	// 발급을 확인 중인 계정, 그리고 방금 발급해 한 번만 보여 줄 임시 비밀번호. 닫으면 값을 버린다.
+	let issueTarget = $state<AdminAccount | null>(null);
+	let issued = $state<(TemporaryPassword & { email: string }) | null>(null);
 
 	/**
 	 * 요청을 한 번 보내고 성공하면 목록과 내 세션을 다시 읽는다.
@@ -50,7 +60,7 @@
 		event.preventDefault();
 		const added = await run(
 			() => createAdminAccount(fetch, { email: email.trim(), role }),
-			`${email.trim()} 계정을 추가했습니다.`
+			`${email.trim()} 계정을 추가했습니다. 임시 비밀번호를 발급해야 로그인할 수 있습니다.`
 		);
 		if (added) email = '';
 	}
@@ -58,6 +68,28 @@
 	/** 한 계정의 역할이나 상태만 바꾼다. */
 	function change(account: AdminAccount, next: AdminAccountChange, success: string) {
 		return run(() => updateAdminAccount(fetch, account.id, next), success);
+	}
+
+	/**
+	 * 확인한 계정에 임시 비밀번호를 발급하고 발급 대화상자로 한 번만 보여 준다.
+	 * 계정 목록은 바뀌지 않으므로 다시 읽지 않는다. 실패하면 Backend 문구를 보여 준다.
+	 */
+	async function issue() {
+		const target = issueTarget;
+		if (!target) return;
+		busy = true;
+		message = null;
+		try {
+			issued = { email: target.email, ...(await issueTemporaryPassword(fetch, target.id)) };
+		} catch (error) {
+			message = {
+				tone: 'error',
+				text: error instanceof ApiError ? error.message : '요청을 처리하지 못했습니다.'
+			};
+		} finally {
+			issueTarget = null;
+			busy = false;
+		}
 	}
 
 	/** 역할 선택을 바로 저장한다. 실패하면 선택 상자를 원래 역할로 되돌린다. */
@@ -168,6 +200,9 @@
 										)}>다시 활성화</button
 								>
 							{/if}
+							<button type="button" disabled={busy} onclick={() => (issueTarget = account)}
+								>임시 비밀번호 발급</button
+							>
 						</td>
 					</tr>
 				{:else}
@@ -177,6 +212,23 @@
 		</table>
 	</div>
 </section>
+
+<ConfirmDialog
+	open={issueTarget !== null}
+	title="임시 비밀번호를 발급할까요?"
+	description={`${issueTarget?.email ?? ''} 계정의 지금 비밀번호는 더 이상 맞지 않고, 이 계정의 로그인이 모두 끝납니다. 잠겨 있었다면 잠금도 풀립니다.`}
+	confirmLabel="발급"
+	confirming={busy}
+	onconfirm={issue}
+	oncancel={() => (issueTarget = null)}
+/>
+
+{#if issued}<TemporaryPasswordDialog
+		email={issued.email}
+		temporaryPassword={issued.temporaryPassword}
+		expiresAt={issued.expiresAt}
+		onclose={() => (issued = null)}
+	/>{/if}
 
 <style>
 	.panel {
@@ -273,6 +325,9 @@
 		background: var(--grayscale-50);
 		color: var(--muted);
 		font-size: var(--font-size-caption);
+	}
+	td button + button {
+		margin-left: 6px;
 	}
 	td small {
 		display: block;

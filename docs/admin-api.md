@@ -13,9 +13,11 @@ POST  /v1/admin/auth/login                                  { loginId, password 
 POST  /v1/admin/auth/initial-password                       { loginId, temporaryPassword, newPassword } -> { id, email, role }
 GET   /v1/admin/me                                          { id, email, role }; 401 without session
 POST  /v1/admin/auth/logout                                 { loggedOut: true }
+PUT   /v1/admin/me/password                                 { currentPassword, newPassword } -> { changed: true }
 GET   /v1/admin/admin-accounts                              { items: AdminAccount[] }  SUPER_ADMIN only
 POST  /v1/admin/admin-accounts                              { email, role }
 PATCH /v1/admin/admin-accounts/{id}                         { role?, status? }
+POST  /v1/admin/admin-accounts/{id}/temporary-password      { temporaryPassword, expiresAt }  SUPER_ADMIN only
 ```
 
 로그인에 성공하면 Backend가 `mate_admin_session` 쿠키(`HttpOnly`, `SameSite=Strict`)를 심고, 화면은
@@ -24,6 +26,8 @@ PATCH /v1/admin/admin-accounts/{id}                         { role?, status? }
 새 비밀번호를 정해 `initial-password`로 보낸다. 아이디·임시 비밀번호는 화면 메모리에만 두고 주소·저장소에 넣지 않는다.
 틀린 아이디·비밀번호, 사용 중지·잠긴 계정은 모두 `401 ADMIN_LOGIN_FAILED` 하나의 문구로 보여 준다.
 `429 ADMIN_LOGIN_RATE_LIMITED`는 `retryAfterSeconds`를 분으로 올려 안내한다.
+임시 비밀번호는 Backend가 만들고 응답에서 한 번만 준다. 화면은 발급 대화상자에서만 보여 주고 닫으면 버린다.
+비밀번호를 바꾸면 Backend가 다른 기기의 로그인을 끝내고 이 브라우저에 새 세션 쿠키를 심는다.
 CSRF 헤더는 없다. Backend가 변경 요청의 `Origin`이 관리자 화면 출처인지 확인한다.
 `returnTo`는 같은 출처의 절대 경로만 받는다.
 

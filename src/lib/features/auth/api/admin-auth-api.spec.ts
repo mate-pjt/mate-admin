@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { completeInitialPassword, getAdminMe, loginAdmin, logoutAdmin } from './admin-auth-api';
+import {
+	changeAdminPassword,
+	completeInitialPassword,
+	getAdminMe,
+	loginAdmin,
+	logoutAdmin
+} from './admin-auth-api';
 
 function respond(data: unknown, status = 200) {
 	return vi.fn(
@@ -99,5 +105,19 @@ describe('administrator session', () => {
 			status: 429,
 			retryAfterSeconds: 540
 		});
+	});
+
+	it('puts the current and new password once to the own password endpoint', async () => {
+		const fetcher = respond({ changed: true });
+		const body = { currentPassword: 'correct-horse-battery', newPassword: 'another-horse-staple' };
+		await expect(changeAdminPassword(fetcher, body)).resolves.toEqual({ changed: true });
+		expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+			'/api/v1/admin/me/password',
+			expect.objectContaining({
+				method: 'PUT',
+				credentials: 'same-origin',
+				body: JSON.stringify(body)
+			})
+		);
 	});
 });

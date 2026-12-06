@@ -1,4 +1,4 @@
-import { getJson, postJson } from '$lib/api/http-client';
+import { getJson, postJson, putJson } from '$lib/api/http-client';
 import { permissionsForRole, type AdminRole, type AdminSession } from '../domain/admin-session';
 
 type Fetch = typeof fetch;
@@ -48,4 +48,17 @@ export function completeInitialPassword(
 	body: { loginId: string; temporaryPassword: string; newPassword: string }
 ): Promise<AdminMeDto> {
 	return postJson(fetcher, '/v1/admin/auth/initial-password', body);
+}
+
+/**
+ * 로그인한 관리자가 지금 비밀번호를 확인받고 새 비밀번호로 바꾼다.
+ * 성공하면 Backend가 다른 기기의 로그인을 모두 끝내고 이 브라우저에 새 세션 쿠키를 심는다.
+ * 지금 비밀번호가 틀리면 400 `ADMIN_CURRENT_PASSWORD_MISMATCH`, 규칙 위반은 400 `ADMIN_PASSWORD_POLICY_VIOLATION`,
+ * 실패가 쌓여 잠겼으면 429 `ADMIN_LOGIN_RATE_LIMITED`가 ApiError로 전달된다.
+ */
+export function changeAdminPassword(
+	fetcher: Fetch,
+	body: { currentPassword: string; newPassword: string }
+): Promise<{ changed: boolean }> {
+	return putJson(fetcher, '/v1/admin/me/password', body);
 }

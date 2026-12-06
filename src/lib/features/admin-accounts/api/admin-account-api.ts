@@ -1,5 +1,10 @@
 import { getJson, patchJson, postJson } from '$lib/api/http-client';
-import type { AdminAccount, AdminAccountChange, NewAdminAccount } from '../domain/admin-account';
+import type {
+	AdminAccount,
+	AdminAccountChange,
+	NewAdminAccount,
+	TemporaryPassword
+} from '../domain/admin-account';
 
 type Fetch = typeof fetch;
 
@@ -31,4 +36,13 @@ export function updateAdminAccount(
 	change: AdminAccountChange
 ): Promise<AdminAccount> {
 	return patchJson<AdminAccount>(fetcher, `${PATH}/${id}`, change);
+}
+
+/**
+ * 관리자 계정에 24시간짜리 임시 비밀번호를 새로 발급한다. 최고 관리자만 허용된다.
+ * 발급하면 앞 비밀번호는 더 이상 맞지 않고, 그 계정의 열린 로그인은 모두 끝나며, 실패 잠금도 풀린다.
+ * 응답의 비밀번호는 다시 조회할 수 없으므로 호출한 화면이 한 번만 보여 주고 버린다.
+ */
+export function issueTemporaryPassword(fetcher: Fetch, id: number): Promise<TemporaryPassword> {
+	return postJson<TemporaryPassword>(fetcher, `${PATH}/${id}/temporary-password`);
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAdminAccount, listAdminAccounts, updateAdminAccount } from './admin-account-api';
+import {
+	createAdminAccount,
+	issueTemporaryPassword,
+	listAdminAccounts,
+	updateAdminAccount
+} from './admin-account-api';
 
 const account = {
 	id: 3,
@@ -74,6 +79,18 @@ describe('admin account api', () => {
 			status: 409,
 			code: 'ADMIN_ACCOUNT_LAST_SUPER_ADMIN',
 			message: '마지막 최고 관리자는 바꿀 수 없습니다.'
+		});
+		expect(fetcher).toHaveBeenCalledTimes(1);
+	});
+
+	it('issues a temporary password with an empty POST to the account path', async () => {
+		const issued = { temporaryPassword: 'Xk7mPq2RtW9vHn4c', expiresAt: '2026-12-07T00:00:00Z' };
+		const fetcher = respond({ isSuccess: true, data: issued });
+		await expect(issueTemporaryPassword(fetcher, 3)).resolves.toEqual(issued);
+		expect(sent(fetcher)).toEqual({
+			url: '/api/v1/admin/admin-accounts/3/temporary-password',
+			method: 'POST',
+			body: undefined
 		});
 		expect(fetcher).toHaveBeenCalledTimes(1);
 	});
