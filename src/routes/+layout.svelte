@@ -220,6 +220,11 @@
 					</div>
 				{/if}
 				{#if data.authRequired}
+					<a
+						class="account-link"
+						href={resolve('/account/password')}
+						onclick={() => (menuOpen = false)}>비밀번호 변경</a
+					>
 					<button type="button" disabled={loggingOut} onclick={logout}>
 						{loggingOut ? '처리 중…' : '로그아웃'}
 					</button>
@@ -364,6 +369,16 @@
 	.account code {
 		color: var(--grayscale-500);
 		font-size: var(--font-size-caption);
+	}
+
+	.account-link {
+		width: fit-content;
+		color: var(--grayscale-300);
+		font-size: var(--font-size-caption);
+	}
+
+	.account-link:hover {
+		color: var(--basic-white);
 	}
 
 	.account button {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '$lib/api/api-error';
-import { loginErrorMessage, safeReturnTo } from './admin-login';
+import { loginErrorMessage, passwordChangeErrorMessage, safeReturnTo } from './admin-login';
 
 describe('login return path', () => {
 	it.each([
@@ -65,4 +65,34 @@ describe('login error message', () => {
 			'로그인하지 못했습니다. 다시 시도해주세요.'
 		);
 	});
+});
+
+describe('password change error message', () => {
+	it.each(['ADMIN_CURRENT_PASSWORD_MISMATCH', 'ADMIN_PASSWORD_POLICY_VIOLATION'])(
+		'shows the server message for %s',
+		(code) => {
+			expect(passwordChangeErrorMessage(new ApiError('서버 문구', 400, code))).toBe('서버 문구');
+		}
+	);
+
+	it('uses the login wait message while the account is locked', () => {
+		expect(
+			passwordChangeErrorMessage(new ApiError('x', 429, 'ADMIN_LOGIN_RATE_LIMITED', undefined, 600))
+		).toBe('로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해주세요.');
+	});
+
+	it('asks to log in again when the session has ended', () => {
+		expect(passwordChangeErrorMessage(new ApiError('x', 401, 'C004'))).toBe(
+			'로그인이 끝났습니다. 다시 로그인한 뒤 비밀번호를 바꿔주세요.'
+		);
+	});
+
+	it.each([new ApiError('x', 500, 'C001'), new TypeError('Failed to fetch')])(
+		'falls back to a generic message for %s',
+		(error) => {
+			expect(passwordChangeErrorMessage(error)).toBe(
+				'비밀번호를 바꾸지 못했습니다. 다시 시도해주세요.'
+			);
+		}
+	);
 });
