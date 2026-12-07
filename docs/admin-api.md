@@ -5,10 +5,12 @@ must never be exposed to the browser. Every response uses Backend `CommonRespons
 
 ## Authentication
 
-운영은 `PUBLIC_ADMIN_AUTH_MODE=required`를 쓰고 관리자는 Google 계정으로 로그인한다.
+운영은 `PUBLIC_ADMIN_AUTH_MODE=required`를 쓰고 관리자는 이메일(로그인 아이디)과 비밀번호로 로그인한다.
+Google·네이버 로그인은 쓰지 않는다.
 
 ```text
-GET   /v1/admin/auth/google/authorizations?returnTo=/path   browser navigation, 302 to Google
+POST  /v1/admin/auth/login                                  { loginId, password } -> { id, email, role }
+POST  /v1/admin/auth/initial-password                       { loginId, temporaryPassword, newPassword } -> { id, email, role }
 GET   /v1/admin/me                                          { id, email, role }; 401 without session
 POST  /v1/admin/auth/logout                                 { loggedOut: true }
 GET   /v1/admin/admin-accounts                              { items: AdminAccount[] }  SUPER_ADMIN only
@@ -16,8 +18,12 @@ POST  /v1/admin/admin-accounts                              { email, role }
 PATCH /v1/admin/admin-accounts/{id}                         { role?, status? }
 ```
 
-Google callback이 성공하면 Backend가 `mate_admin_session` 쿠키(`HttpOnly`, `SameSite=Strict`)를
-심고 `returnTo`로, 실패하면 `/login?error=<CODE>`로 보낸다. 브라우저 코드는 토큰을 보지 않는다.
+로그인에 성공하면 Backend가 `mate_admin_session` 쿠키(`HttpOnly`, `SameSite=Strict`)를 심고, 화면은
+`returnTo`로 옮긴다. 브라우저 코드는 쿠키 값을 보지 않는다.
+최고 관리자에게 받은 임시 비밀번호로 로그인하면 `403 ADMIN_PASSWORD_CHANGE_REQUIRED`가 오고, 같은 화면에서
+새 비밀번호를 정해 `initial-password`로 보낸다. 아이디·임시 비밀번호는 화면 메모리에만 두고 주소·저장소에 넣지 않는다.
+틀린 아이디·비밀번호, 사용 중지·잠긴 계정은 모두 `401 ADMIN_LOGIN_FAILED` 하나의 문구로 보여 준다.
+`429 ADMIN_LOGIN_RATE_LIMITED`는 `retryAfterSeconds`를 분으로 올려 안내한다.
 CSRF 헤더는 없다. Backend가 변경 요청의 `Origin`이 관리자 화면 출처인지 확인한다.
 `returnTo`는 같은 출처의 절대 경로만 받는다.
 

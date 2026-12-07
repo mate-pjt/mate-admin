@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '$lib/api/api-error';
 import { loginErrorMessage, safeReturnTo } from './admin-login';
 
 describe('login return path', () => {
@@ -21,36 +22,47 @@ describe('login return path', () => {
 });
 
 describe('login error message', () => {
-	it('shows nothing without an error code', () => {
-		expect(loginErrorMessage(null)).toBeNull();
+	const apiError = (code: string, message = 'server message', retryAfterSeconds?: number) =>
+		new ApiError(message, 400, code, undefined, retryAfterSeconds);
+
+	it('uses one message for every wrong id or password case', () => {
+		expect(loginErrorMessage(apiError('ADMIN_LOGIN_FAILED'))).toBe(
+			'아이디 또는 비밀번호가 맞지 않습니다. 여러 번 틀리면 잠시 로그인이 제한됩니다.'
+		);
 	});
 
-	it('explains a non-admin account', () => {
-		expect(loginErrorMessage('ADMIN_ACCESS_DENIED')).toContain('관리자로 등록된 계정이 아닙니다');
+	it('asks for a new temporary password when it expired', () => {
+		expect(loginErrorMessage(apiError('ADMIN_TEMPORARY_PASSWORD_EXPIRED'))).toBe(
+			'임시 비밀번호가 만료되었습니다. 최고 관리자에게 다시 요청해주세요.'
+		);
 	});
 
-	it('maps each known code to its own message', () => {
-		const codes = [
-			'OAUTH_AUTHORIZATION_DECLINED',
-			'OAUTH_REQUEST_EXPIRED',
-			'OAUTH_REQUEST_INVALID',
-			'OAUTH_PROVIDER_UNAVAILABLE',
-			'OAUTH_CALLBACK_FAILED',
-			'SOCIAL_SIGNUP_VERIFIED_EMAIL_REQUIRED'
-		];
-		const messages = new Set(codes.map(loginErrorMessage));
-		expect(messages.size).toBe(codes.length);
-		expect(messages).not.toContain(loginErrorMessage('UNKNOWN'));
+	it.each([
+		[540, '9분'],
+		[61, '2분'],
+		[5, '1분'],
+		[undefined, '1분']
+	])('rounds the rate-limit wait of %s seconds up to %s', (seconds, minutes) => {
+		expect(loginErrorMessage(apiError('ADMIN_LOGIN_RATE_LIMITED', 'x', seconds))).toBe(
+			`로그인 시도가 너무 많습니다. ${minutes} 뒤에 다시 시도해주세요.`
+		);
 	});
 
-	it('falls back to a generic message for an unknown code', () => {
-		expect(loginErrorMessage('SOMETHING_ELSE')).toBe('로그인하지 못했습니다. 다시 시도해주세요.');
+	it('shows the broken password rule that the server sent', () => {
+		const message = '새 비밀번호가 규칙에 맞지 않습니다. 12자 이상이어야 합니다.';
+		expect(loginErrorMessage(apiError('ADMIN_PASSWORD_POLICY_VIOLATION', message))).toBe(message);
 	});
 
-	it.each(['toString', 'constructor', '__proto__'])(
-		'treats built-in property name %s as an unknown code',
+	it.each(['SOMETHING_ELSE', 'toString', 'constructor', '__proto__'])(
+		'falls back to a generic message for unknown code %s',
 		(code) => {
-			expect(loginErrorMessage(code)).toBe('로그인하지 못했습니다. 다시 시도해주세요.');
+			expect(loginErrorMessage(apiError(code))).toBe('로그인하지 못했습니다. 다시 시도해주세요.');
 		}
 	);
+
+	it('falls back to a generic message for a network error', () => {
+		expect(loginErrorMessage(new TypeError('Failed to fetch'))).toBe(
+			'로그인하지 못했습니다. 다시 시도해주세요.'
+		);
+	});
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getAdminMe, googleAuthorizationUrl, logoutAdmin } from './admin-auth-api';
+import { completeInitialPassword, getAdminMe, loginAdmin, logoutAdmin } from './admin-auth-api';
 
 function respond(data: unknown, status = 200) {
 	return vi.fn(
@@ -34,9 +34,70 @@ describe('administrator session', () => {
 		);
 	});
 
-	it('builds the Google authorization address with an encoded return path', () => {
-		expect(googleAuthorizationUrl('/collection-runs?page=2')).toBe(
-			'/api/v1/admin/auth/google/authorizations?returnTo=%2Fcollection-runs%3Fpage%3D2'
+	it('posts the login id and password once to the login endpoint', async () => {
+		const fetcher = respond({ id: 1, email: 'super@example.invalid', role: 'SUPER_ADMIN' });
+		await loginAdmin(fetcher, {
+			loginId: 'super@example.invalid',
+			password: 'correct-horse-battery'
+		});
+		expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+			'/api/v1/admin/auth/login',
+			expect.objectContaining({
+				method: 'POST',
+				credentials: 'same-origin',
+				body: JSON.stringify({
+					loginId: 'super@example.invalid',
+					password: 'correct-horse-battery'
+				})
+			})
 		);
+	});
+
+	it('posts the temporary and new password once to the initial-password endpoint', async () => {
+		const fetcher = respond({ id: 1, email: 'super@example.invalid', role: 'SUPER_ADMIN' });
+		const body = {
+			loginId: 'super@example.invalid',
+			temporaryPassword: 'Xk7mPq2RtW9vHn4c',
+			newPassword: 'correct-horse-battery'
+		};
+		await completeInitialPassword(fetcher, body);
+		expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+			'/api/v1/admin/auth/initial-password',
+			expect.objectContaining({ method: 'POST', body: JSON.stringify(body) })
+		);
+	});
+
+	it('passes the change-required code and retry seconds to the caller', async () => {
+		const required = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isSuccess: false,
+						code: 'ADMIN_PASSWORD_CHANGE_REQUIRED',
+						message: 'x'
+					}),
+					{ status: 403 }
+				)
+		);
+		await expect(loginAdmin(required, { loginId: 'a', password: 'b' })).rejects.toMatchObject({
+			status: 403,
+			code: 'ADMIN_PASSWORD_CHANGE_REQUIRED'
+		});
+		const limited = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						isSuccess: false,
+						code: 'ADMIN_LOGIN_RATE_LIMITED',
+						message: 'x',
+						retryAfterSeconds: 540
+					}),
+					{ status: 429 }
+				)
+		);
+		await expect(loginAdmin(limited, { loginId: 'a', password: 'b' })).rejects.toMatchObject({
+			status: 429,
+			retryAfterSeconds: 540
+		});
 	});
 });

@@ -1,22 +1,33 @@
+import { ApiError } from '$lib/api/api-error';
+
 const loginErrorMessages: Record<string, string> = {
-	ADMIN_ACCESS_DENIED: '관리자로 등록된 계정이 아닙니다. 최고 관리자에게 계정 추가를 요청해주세요.',
-	OAUTH_AUTHORIZATION_DECLINED: 'Google 로그인을 취소했습니다. 다시 시도해주세요.',
-	OAUTH_REQUEST_EXPIRED: '로그인 요청 시간이 지났습니다. 다시 시도해주세요.',
-	OAUTH_REQUEST_INVALID: '로그인 요청이 올바르지 않습니다. 다시 시도해주세요.',
-	OAUTH_PROVIDER_UNAVAILABLE: 'Google 로그인에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.',
-	OAUTH_CALLBACK_FAILED: 'Google 로그인을 마치지 못했습니다. 다시 시도해주세요.',
-	SOCIAL_SIGNUP_VERIFIED_EMAIL_REQUIRED: '이메일 인증을 마친 Google 계정으로 로그인해주세요.'
+	ADMIN_LOGIN_FAILED:
+		'아이디 또는 비밀번호가 맞지 않습니다. 여러 번 틀리면 잠시 로그인이 제한됩니다.',
+	ADMIN_TEMPORARY_PASSWORD_EXPIRED:
+		'임시 비밀번호가 만료되었습니다. 최고 관리자에게 다시 요청해주세요.',
+	INVALID_REQUEST_ORIGIN: '관리자 화면 주소에서만 로그인할 수 있습니다.'
 };
 
+/** 새 비밀번호 규칙 안내. 실제 판단은 Backend가 하고 어긴 규칙을 오류 문구로 알려 준다. */
+export const passwordRuleHint =
+	'12자 이상 64자 이하로 정해주세요. 대문자·특수문자는 없어도 됩니다. 이메일 아이디가 들어가거나 앞뒤에 공백이 있으면 안 됩니다.';
+
 /**
- * Backend가 로그인 실패 후 `/login?error=<CODE>`로 돌려보낸 코드를 화면 문구로 바꾼다.
- * 모르는 코드는 일반 실패 문구로, 코드가 없으면 null로 돌려 문구를 띄우지 않는다.
+ * 로그인·첫 비밀번호 설정 실패를 화면 문구로 바꾼다.
+ * 너무 많이 틀려 막혔으면(429) Backend가 알려 준 대기 시간을 분 단위로 올려 안내하고,
+ * 새 비밀번호 규칙 위반은 Backend가 어긴 규칙을 담아 보낸 문구를 그대로 보여 준다. 모르는 오류는 일반 문구다.
  */
-export function loginErrorMessage(code: string | null): string | null {
-	if (!code) return null;
-	// 주소창에서 온 값이므로 `toString` 같은 기본 속성 이름이 문구로 잡히지 않게 직접 가진 키만 본다.
-	return Object.hasOwn(loginErrorMessages, code)
-		? loginErrorMessages[code]
+export function loginErrorMessage(error: unknown): string {
+	if (!(error instanceof ApiError) || !error.code)
+		return '로그인하지 못했습니다. 다시 시도해주세요.';
+	if (error.code === 'ADMIN_LOGIN_RATE_LIMITED') {
+		const minutes = Math.max(1, Math.ceil((error.retryAfterSeconds ?? 60) / 60));
+		return `로그인 시도가 너무 많습니다. ${minutes}분 뒤에 다시 시도해주세요.`;
+	}
+	if (error.code === 'ADMIN_PASSWORD_POLICY_VIOLATION') return error.message;
+	// Backend 코드가 `toString` 같은 기본 속성 이름이어도 문구로 잡히지 않게 직접 가진 키만 본다.
+	return Object.hasOwn(loginErrorMessages, error.code)
+		? loginErrorMessages[error.code]
 		: '로그인하지 못했습니다. 다시 시도해주세요.';
 }
 

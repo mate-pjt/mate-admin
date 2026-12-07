@@ -1,5 +1,4 @@
 import { getJson, postJson } from '$lib/api/http-client';
-import { apiBasePath } from '$lib/app/config/public-config';
 import { permissionsForRole, type AdminRole, type AdminSession } from '../domain/admin-session';
 
 type Fetch = typeof fetch;
@@ -30,10 +29,23 @@ export function logoutAdmin(fetcher: Fetch): Promise<{ loggedOut: boolean }> {
 }
 
 /**
- * 브라우저가 직접 이동할 Google 로그인 시작 주소다. Backend가 Google로 보낸 뒤
- * 로그인에 성공하면 returnTo로, 실패하면 `/login?error=<CODE>`로 돌려보낸다.
- * @param returnTo safeReturnTo로 거른 같은 출처 절대 경로
+ * 관리자 아이디(이메일)·비밀번호로 로그인한다. 성공하면 Backend가 세션 쿠키를 심는다.
+ * 임시 비밀번호면 403 `ADMIN_PASSWORD_CHANGE_REQUIRED`, 틀리면 401 `ADMIN_LOGIN_FAILED`가 ApiError로 전달된다.
  */
-export function googleAuthorizationUrl(returnTo: string): string {
-	return `${apiBasePath}/v1/admin/auth/google/authorizations?${new URLSearchParams({ returnTo })}`;
+export function loginAdmin(
+	fetcher: Fetch,
+	credentials: { loginId: string; password: string }
+): Promise<AdminMeDto> {
+	return postJson(fetcher, '/v1/admin/auth/login', credentials);
+}
+
+/**
+ * 최고 관리자에게 받은 임시 비밀번호를 확인하고 새 비밀번호로 바꾼 뒤 바로 로그인한다.
+ * 새 비밀번호가 규칙에 맞지 않으면 400 `ADMIN_PASSWORD_POLICY_VIOLATION`이 어긴 규칙 문구와 함께 전달된다.
+ */
+export function completeInitialPassword(
+	fetcher: Fetch,
+	body: { loginId: string; temporaryPassword: string; newPassword: string }
+): Promise<AdminMeDto> {
+	return postJson(fetcher, '/v1/admin/auth/initial-password', body);
 }
