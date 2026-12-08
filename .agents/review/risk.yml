@@ -1,0 +1,12 @@
+# mate-admin 위험도 규칙(초안). agent-tools 기본 규칙에 더한다. 기본 High 규칙은 끌 수 없다.
+# 근거: mine-findings 24건 중 auth·security 2건이 로그인·세션 코드(src/lib/features/auth/**, src/routes/+layout.svelte 메뉴 권한),
+#       AGENTS.md "프로젝트 규칙"(확인 명령: pnpm check·lint·test:unit), docs/architecture.md(Backend가 최종 권한 판단).
+# Swagger 비교는 Backend 저장소 파일이라 이 저장소에는 두지 않는다(swagger 없음).
+version: 1
+
+# ---- High (사람이 merge)
+auth: ["src/lib/features/auth/**", "src/lib/features/admin-accounts/**"]
+
+# ---- Medium (자동 merge, 이유 표시)
+product: ["src/**"]
+test: ["src/**/*.spec.ts", "tests/**"]
