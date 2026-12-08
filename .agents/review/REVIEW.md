@@ -1,13 +1,12 @@
 <!--
 근거 요약 (초안, 2026-12-08)
-- 지난 지적: `pr_review.py mine-findings` 결과 24건(PR 7개: #17·#20~#24, 2026-12-03~12-08). 고침 22 · 반박 받아들임 2.
+- 지난 지적: `pr_review.py mine-findings` 결과 24건(PR 6개: #17·#20~#24, 2026-12-03~12-08). 고침 22 · 반박 받아들임 2.
   범주: nit 7, requirement_mismatch 4(하네스 PR #17), error_handling 4, regression 3, correctness 3, auth 1, security 1, test_gap 1.
 - 고친 지적이 2번 이상인 묶음: 작업 중(busy) 상태 버튼·입력 잠금(#20·#21·#22·#23, nit 포함 6건), 오류 문구·재시도 안내(#22·#24, 4건),
   하네스 문서의 옛 표현 잔여(#17, 4건).
 - 반박이 받아들여진 지적: #20 G1(소식 메뉴 권한 생략 — 역할이 둘뿐이라 같은 결과, 최종 권한은 Backend), #21 G2(CI 밖 e2e가 main에서도 이미 깨짐).
 - 규칙 파일: AGENTS.md "반복 실수" 표의 "없음(판단 필요) — AI 리뷰" 행(feature-first 경계, 역할 중심 주석), "프로젝트 규칙"(JSDoc 대상),
   docs/architecture.md(경계·상태 소유). .agents/rules/에는 git·AI 절차만 있다.
-- 자세한 표: agent-briefs/2026-12-01-jisung-api/plans/review-drafts/findings-mate-admin.md
 -->
 # mate-admin 리뷰 기준
 
