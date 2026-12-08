@@ -51,7 +51,3 @@
   새 역할이 생기는 PR이면 다시 본다.
 - CI에서 돌지 않는 Playwright e2e가 base에서도 이미 깨져 있는 경우(#21 G2 반박 수용). 이 PR이 새로 깨뜨린 것만 지적한다.
 - CI가 강제하는 것: `pnpm check`(타입·Svelte), `pnpm lint`(Prettier·eslint), `guard commit`(PR 크기·key·증거).
-
-## 렌즈
-
-2차 상세 점검: `lenses/api-contract.md`.
