@@ -43,11 +43,12 @@
 ## 5. 하네스 문서(`AGENTS.md`, `.agents/**`)
 
 - 다른 저장소(Backend)에서 옮겨 온 문구(Gradle 잠금, Spring, `origin/dev`, Linear)가 남아 있지 않은가(#17, 4건 고침).
-- 하네스 PR은 제품 CI가 돌지 않는다. 새 문서가 Prettier 규칙(`pnpm lint`)을 통과하는가(#17 G1).
+- 하네스 PR은 제품 CI가 돌지 않는다. `.prettierignore`가 `/.agents/`와 `/AGENTS.md`를 빼므로 그 밖의 하네스 파일(`CLAUDE.md`, `.github/pull_request_template.md`, ESLint 대상 스크립트)만 `pnpm lint` 규칙을 통과하는지 본다(#17 G1). `AGENTS.md`·`.agents/**`의 Prettier 포맷은 지적하지 않는다.
 
 ## 지적하지 않는다
 
 - 메뉴·화면 권한을 화면에서 따로 두지 않은 것 자체. 지금 관리자 역할은 최고 관리자·운영자 둘뿐이고 최종 권한은 Backend가 판단한다(#20 G1 반박 수용).
   새 역할이 생기는 PR이면 다시 본다.
 - CI에서 돌지 않는 Playwright e2e가 base에서도 이미 깨져 있는 경우(#21 G2 반박 수용). 이 PR이 새로 깨뜨린 것만 지적한다.
-- CI가 강제하는 것: `pnpm check`(타입·Svelte), `pnpm lint`(Prettier·eslint), `guard commit`(PR 크기·key·증거).
+- CI가 강제하는 것: `pnpm check`(타입·Svelte), `pnpm lint`(Prettier·eslint).
+  `guard commit`(PR 크기·key·증거)은 CI가 아니라 작성자가 커밋 전에 돌리는 로컬 검사다. 크기·key·증거 누락은 리뷰어가 직접 본다.

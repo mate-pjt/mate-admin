@@ -5,8 +5,10 @@
 version: 1
 
 # ---- High (사람이 merge)
-auth: ["src/lib/features/auth/**", "src/lib/features/admin-accounts/**"]
+# 로그인 검사·이동(+layout.ts, login), 메뉴 권한(+layout.svelte), 계정·비밀번호 화면, 인증 모드 설정도 High다(#25 G2·C1).
+auth: ["src/lib/features/auth/**", "src/lib/features/admin-accounts/**", "src/routes/+layout.ts", "src/routes/+layout.svelte",
+       "src/routes/login/**", "src/routes/admin-access/**", "src/routes/account/**", "src/lib/app/config/public-config.ts"]
 
 # ---- Medium (자동 merge, 이유 표시)
 product: ["src/**"]
-test: ["src/**/*.spec.ts", "tests/**"]
+test: ["src/**/*.spec.ts", "src/**/*.test.ts", "src/**/*.spec.js", "src/**/*.test.js", "tests/**"]  # vite.config.ts include와 같게

@@ -7,7 +7,7 @@ category: regression
 triggers:
   paths: ["src/lib/api/**", "src/lib/features/*/api/**", "src/lib/features/*/domain/**", "src/routes/**/+page.ts",
           "src/routes/**/+layout.ts", "docs/*api*.md"]
-  added_lines: ["/v1/", "fetch\(", "request\(", "status ===? 4\d\d", "\b[A-Z]{2,5}\d{3}\b", "returnTo", "redirect",
+  added_lines: ["/v1/", "fetch\(", "\b(get|post|put|patch|delete|request)Json\b", "status ===? 4\d\d", "\b[A-Z]{2,5}\d{3}\b", "returnTo", "redirect",
                 "X-[A-Za-z-]+", "credentials"]
 ---
 ## 고르는 기준
